@@ -62,6 +62,9 @@ vec3 kT( sampler2D s, vec2 p, float k ) { return mix( texture2D( s, p ).rgb, tex
   grass = mix( grass, grass * vec3( 1.32, 1.08, 0.72 ), smoothstep( 0.5, 0.8, nzA.b ) * 0.7 );
   vec3 gSeason = uSeason.x * vec3( 1.0, 1.08, 0.86 ) + uSeason.y * vec3( 0.86, 1.0, 0.8 ) + uSeason.z * vec3( 1.2, 0.98, 0.62 ) + uSeason.w * vec3( 1.12, 0.98, 0.72 );
   grass *= gSeason;
+  grass = mix( vec3( dot( grass, vec3( 0.35, 0.5, 0.15 ) ) ), grass, 0.74 ) * vec3( 0.80, 0.78, 0.68 );
+  { float hill = ( 1.0 - vMask.z ) * smoothstep( 0.01, 0.07, slope ); vec4 nzC = texture2D( tNoise, tuv * 0.013 + 0.31 ), nzD = texture2D( tNoise, tuv * 0.19 ); // 斜面は笹や茅、裸土がまだらに混じる
+    float br = smoothstep( 0.42, 0.62, nzC.r * 0.5 + nzB.b * 0.3 + nzD.g * 0.2 ); grass *= 1.0 - 0.46 * br * hill; grass = mix( grass, vec3( 0.135, 0.105, 0.055 ) * ( 0.7 + 0.6 * nzD.r ), hill * 0.62 * smoothstep( 0.50, 0.66, nzC.b * 0.55 + nzB.r * 0.25 + nzD.b * 0.2 ) ); grass *= 0.82 + 0.36 * mix( 0.5, nzD.r, nearK ); }
   float sideX = smoothstep( 0.35, 0.65, abs( wn.x ) / ( abs( wn.x ) + abs( wn.z ) + 1e-4 ) ); vec2 ruX = vWPos.zy * 0.17, ruZ = vWPos.xy * 0.17;
   vec3 rock = mix( vec3( 0.19, 0.175, 0.14 ), mix( texture2D( tRock, ruZ ).rgb, texture2D( tRock, ruX ).rgb, sideX ), nearK ) * mix( vec3( 1.0 ), texture2D( tRock, vWPos.xy * 0.021 ).rgb * 5.0, 0.35 ) * ( 0.85 + 0.3 * nzA.g );
   rock = mix( vec3( dot( rock, vec3( 0.3, 0.59, 0.11 ) ) ), rock, 0.5 ) * vec3( 0.80, 0.765, 0.69 );

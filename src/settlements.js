@@ -308,7 +308,7 @@ const FEAT = {
 };
 function iseShrine(ctx, name, bridge, s = 1) { // 神明造の正宮。四重の垣の奥、隣に古殿地
   const p = ctx.place, up = uphill(p, 0.6); const c = { x: p.x + Math.cos(up) * p.R * 0.3, z: p.z + Math.sin(up) * p.R * 0.3, rot: faceRot(-Math.cos(up), -Math.sin(up)) }; const P = (lx, lz) => rel(c, lx, lz);
-  siteFor(c, 84 * s, -46 * s, 22 * s); p.core = c; ctx.claim(c.x, c.z, 30 * s); ctx.done = true;
+  siteFor(c, 84 * s, -46 * s, 22 * s, true); p.core = c; const rdAt = (q) => { HF.sample(q[0], q[1]); return HF.S.roadD; }, KD = (rdAt(P(34 * s, 4 * s)) < 19 * s && rdAt(P(-34 * s, 4 * s)) > rdAt(P(34 * s, 4 * s)) ? -34 : 34) * s; ctx.claim(c.x, c.z, 30 * s); ctx.done = true;
   const sando = []; for (let z = -44 * s; z <= -12 * s; z += 3) sando.push(P(0, z)); ctx.strip('laneStone', sando, 4 * s);
   for (const z of [-42 * s, -24 * s]) { const [x, zz] = P(0, z); ctx.at(x, zz, c.rot, (b, r) => ST.torii(b, r, { s: 1.5 * s, style: 'shinmei' })); }
   { const [x, z] = P(-7 * s, -30 * s); ctx.at(x, z, c.rot + 1.57, (b, r) => ST.temizuya(b, r)); }
@@ -320,9 +320,9 @@ function iseShrine(ctx, name, bridge, s = 1) { // 神明造の正宮。四重の
     for (const sx of [-1, 1]) { b.push(sx * 8 * s, y, 9 * s, 0); HERITAGE.shinmei(b, { s: 0.42 * s, katsuo: 6 }); b.pop(); }
     b.panel('white', 0, y + 0.3, -9 * s + 4 * s - 0.2, 3, 1.9, 0); b.prop('saisen', 0, y, 4 * s - 13.6 * s); b.poi('altar', 0, 4 * s - 15 * s, { kind: 'shrine', stamp: true }, y);
     // 古殿地（遷宮を終えたばかりの旧い敷地）
-    b.box('stone', 34 * s, -2, 4 * s, 26 * s, 2 + y * 0.6, 26 * s, 0, 0.04); b.flat('stoneFlat', 34 * s, y * 0.6 + 0.02, 4 * s, 26 * s, 26 * s); b.platform(34 * s, 4 * s, 26 * s, 26 * s, y * 0.6); b.push(34 * s, y * 0.6, 4 * s, 0); ST.koya(b, r, { w: 1.6, d: 1.6, roof: 'thatch' }); b.pop(); b.poi('survey', 20 * s, -10 * s, { f: 'torii' });
+    b.box('stone', KD, -2, 4 * s, 26 * s, 2 + y * 0.6, 26 * s, 0, 0.04); b.flat('stoneFlat', KD, y * 0.6 + 0.02, 4 * s, 26 * s, 26 * s); b.platform(KD, 4 * s, 26 * s, 26 * s, y * 0.6); b.push(KD, y * 0.6, 4 * s, 0); ST.koya(b, r, { w: 1.6, d: 1.6, roof: 'thatch' }); b.pop(); b.poi('survey', KD * 0.6, -10 * s, { f: 'torii' });
   });
-  for (let i = 0; i < 46; i++) { const a = i * 2.4, q = i < 14, [x, z] = q ? P((i % 2 ? 1 : -1) * (8 + (i % 3) * 5) * s, -44 * s + i * 2.6 * s) : P(Math.cos(a) * (24 + (i % 4) * 5) * s, 4 * s + Math.sin(a) * (22 + (i % 5) * 4) * s); if (q ? Math.abs(P(0, 0)[0]) : Math.hypot(...[34 * s, 4 * s].map((v, k) => v - (k ? 4 * s + Math.sin(a) * (22 + (i % 5) * 4) * s : Math.cos(a) * (24 + (i % 4) * 5) * s))) > 19 * s) if (HF.sample(x, z) > 1.4 && HF.S.riverD > HF.S.riverW * 0.5 + 3 && HF.S.roadD > 3) ctx.at(x, z, 0, (b, r) => ST.sugi(b, r, { s: 1.3 + r() * 0.5 })); }
+  for (let i = 0; i < 46; i++) { const a = i * 2.4, q = i < 14, [x, z] = q ? P((i % 2 ? 1 : -1) * (8 + (i % 3) * 5) * s, -44 * s + i * 2.6 * s) : P(Math.cos(a) * (24 + (i % 4) * 5) * s, 4 * s + Math.sin(a) * (22 + (i % 5) * 4) * s); if (q ? Math.abs(P(0, 0)[0]) : Math.hypot(...[KD, 4 * s].map((v, k) => v - (k ? 4 * s + Math.sin(a) * (22 + (i % 5) * 4) * s : Math.cos(a) * (24 + (i % 4) * 5) * s))) > 19 * s) if (HF.sample(x, z) > 1.4 && HF.S.riverD > HF.S.riverW * 0.5 + 3 && HF.S.roadD > 3) ctx.at(x, z, 0, (b, r) => ST.sugi(b, r, { s: 1.3 + r() * 0.5 })); }
   if (bridge) { const rv = riverOf(p); if (rv) { ctx.at(rv.x, rv.z, faceRot(rv.dx, rv.dz), (b, r) => { ST.bridge(b, rv.w + 12, 4); for (const z of [-(rv.w + 12) / 2 - 2, (rv.w + 12) / 2 + 2]) { b.push(0, 0, z, 0); ST.torii(b, r, { s: 1.4, style: 'shinmei' }); b.pop(); } }, 1.4); ctx.spots.push({ x: rv.x - rv.dx * (rv.w / 2 + 9), z: rv.z - rv.dz * (rv.w / 2 + 9) }); } }
   ctx.spots.push({ x: P(4, -30 * s)[0], z: P(4, -30 * s)[1] });
 }

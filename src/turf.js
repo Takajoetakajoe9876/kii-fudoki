@@ -9,7 +9,7 @@ const LEVEL = { low: [60, 0.28, 6], medium: [104, 0.23, 9], high: [160, 0.20, 9]
 // 描かれている地面（2.25 m の三角の面）の高さ。計算上の高さとのずれで草が埋もれないように使う
 const M = 2.25, gh = new Map();
 function gridH(i, j) { const k = i * 65536 + j; let v = gh.get(k); if (v === undefined) { if (gh.size > 12000) gh.clear(); gh.set(k, v = HF.sample(i * M, j * M)); } return v; }
-function meshH(x, z) { const gx = x / M, gz = z / M, i = Math.floor(gx), j = Math.floor(gz), u = gx - i, w = gz - j, b = gridH(i + 1, j), c = gridH(i, j + 1); if (u + w < 1) { const a = gridH(i, j); return a + u * (b - a) + w * (c - a); } const d = gridH(i + 1, j + 1); return d + (1 - u) * (c - d) + (1 - w) * (b - d); }
+export function meshH(x, z) { const gx = x / M, gz = z / M, i = Math.floor(gx), j = Math.floor(gz), u = gx - i, w = gz - j, b = gridH(i + 1, j), c = gridH(i, j + 1); if (u + w < 1) { const a = gridH(i, j); return a + u * (b - a) + w * (c - a); } const d = gridH(i + 1, j + 1); return d + (1 - u) * (c - d) + (1 - w) * (b - d); }
 export class Turf {
   constructor(scene) {
     this.scene = scene; this.data = new Float32Array(N * N * 4); this.tex = new THREE.DataTexture(this.data, N, N, THREE.RGBAFormat, THREE.FloatType); this.tex.magFilter = this.tex.minFilter = THREE.NearestFilter; this.cx = this.cz = null;
@@ -47,7 +47,7 @@ vec4 tb( vec2 w ) { vec2 g = w / ${STEP.toFixed(2)}; ivec2 i = ivec2( floor( g )
   }
   cell(i, j) {
     const x = i * STEP, z = j * STEP, h = HF.sample(x, z), S = HF.S, o = ((j & (N - 1)) * N + (i & (N - 1))) * 4; const rw = S.road; let k = 1;
-    if (h < 0.9 || S.paddy > 0.3 || S.water > h - 0.1) k = 0; else { k *= S.roadD > 1e8 ? 1 : Math.min(1, Math.max(0, (S.roadD - S.roadHw + 1.15) / 1.0)); k *= 1 - Math.min(1, S.gravel * 2.2); const tw = S.town, rd = S.roadD; if (tw > 0.05) { const q = HF.vnoise(x * 0.33, z * 0.33) * 0.7 + HF.vnoise(x * 1.1 + 9, z * 1.1) * 0.3 + Math.min(0.25, Math.max(0, (rd - 3) * 0.03)); k *= 1 - tw + tw * Math.min(1, Math.max(0, (q - 0.36) / 0.2)) * 0.95; if (k > 0 && (platformY(x, z, h + 1.5) > h - 0.3 || solidAt(x, h + 0.5, z))) k = 0; } if (S.farm > 0.2) k *= 0.8; if (k > 0) { const f = HF.forestAt(x, z); k *= 1 - Math.min(0.65, f * 0.9); const sl = Math.hypot(HF.baseH(x + 1, z) - HF.baseH(x - 1, z), HF.baseH(x, z + 1) - HF.baseH(x, z - 1)) / 2 * (1 - rw); k *= 1 - Math.min(1, Math.max(0, (sl - 0.75) / 0.4)); } }
+    if (h < 0.9 || HF.inPrecinct(x, z) || S.paddy > 0.3 || S.water > h - 0.1) k = 0; else { k *= S.roadD > 1e8 ? 1 : Math.min(1, Math.max(0, (S.roadD - S.roadHw + 1.15) / 1.0)); k *= 1 - Math.min(1, S.gravel * 2.2); const tw = S.town, rd = S.roadD; if (tw > 0.05) { const q = HF.vnoise(x * 0.33, z * 0.33) * 0.7 + HF.vnoise(x * 1.1 + 9, z * 1.1) * 0.3 + Math.min(0.25, Math.max(0, (rd - 3) * 0.03)); k *= 1 - tw + tw * Math.min(1, Math.max(0, (q - 0.36) / 0.2)) * 0.95; if (k > 0 && (platformY(x, z, h + 1.5) > h - 0.3 || solidAt(x, h + 0.5, z))) k = 0; } if (S.farm > 0.2) k *= 0.8; if (k > 0) { const f = HF.forestAt(x, z); k *= 1 - Math.min(0.65, f * 0.9); const sl = Math.hypot(HF.baseH(x + 1, z) - HF.baseH(x - 1, z), HF.baseH(x, z + 1) - HF.baseH(x, z - 1)) / 2 * (1 - rw); k *= 1 - Math.min(1, Math.max(0, (sl - 0.75) / 0.4)); } }
     this.data[o] = meshH(x, z); this.data[o + 1] = k;
   }
   // 家が建ったら、床の上に生えないよう描き直す（数行ずつ）

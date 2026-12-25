@@ -5,6 +5,8 @@ import * as HF from './heightfield.js';
 import { world } from './world.js';
 import { Builder, initKit, signMat } from './kit.js';
 import { ST, SHOPS } from './structures.js';
+import { HERITAGE } from './heritage.js';
+import { makeLandmarks, castleKeep, setDetail } from './landmarks.js';
 import { addSet, removeSet } from './collide.js';
 import { rng } from './gfx.js';
 import * as LORE from './lore.js';
@@ -139,7 +141,7 @@ function shrineComplex(ctx, c, style, s = 1, o = {}) {
   { const [x, z] = P(-6 * s, -14 * s); ctx.at(x, z, rot + 1.57, (b, r) => ST.temizuya(b, r)); }
   { const [x, z] = P(0, -3 * s); ctx.at(x, z, rot, (b, r) => ST.haiden(b, r, { s, style, stamp: o.stamp })); }
   const n = o.honden || 1;
-  for (let i = 0; i < n; i++) { const [x, z] = P((i - (n - 1) / 2) * 6.6 * s, 8.5 * s); ctx.at(x, z, rot, (b, r) => ST.honden(b, r, { s: s * (n > 1 && i !== Math.floor(n / 2) ? 0.85 : 1), style })); }
+  for (let i = 0; i < n; i++) { const [x, z] = P((i - (n - 1) / 2) * 6.6 * s, 8.5 * s); ctx.at(x, z, rot, (b, r) => (style === 'shinmei' ? HERITAGE.shinmei(b, { s: 0.5 * s, katsuo: 6 }) : HERITAGE[style === 'kumano' ? 'kumano' : 'nagare'](b, { s: s * (n > 1 && i !== Math.floor(n / 2) ? 0.85 : 1), body: style === 'kumano' ? 'vermilion' : 'wood', wall: style === 'kumano' ? 'plaster' : 'wood', altar: false }))); }
   // 瑞垣
   const fw = Math.max(13, n * 6.6 + 6) * s; for (const [lx, lz, len, rr] of [[-fw / 2, 9 * s, 12 * s, 1.57], [fw / 2, 9 * s, 12 * s, 1.57], [0, 15 * s, fw, 0]]) { const [x, z] = P(lx, lz); ctx.at(x, z, rot + rr, (b) => ST.fence(b, len, style === 'kumano' ? 'vermilion' : 'woodNew', 1.5)); }
   { const [x, z] = P(9 * s, -10 * s); ctx.at(x, z, rot, (b, r) => ST.sugi(b, r, { s: 1.1, rope: true })); }
@@ -151,13 +153,13 @@ function shrineComplex(ctx, c, style, s = 1, o = {}) {
 function templeComplex(ctx, c, s = 1, o = {}) {
   siteFor(c, 34 * s, -34 * s, 14 * s, true);
   const P = (lx, lz) => rel(c, lx, lz); const rot = c.rot; ctx.claim(c.x, c.z, 28 * s);
-  { const [x, z] = P(0, -28 * s); ctx.at(x, z, rot, (b, r) => ST.sanmon(b, r, { s: 0.8 * s, sign: o.name, body: o.body, two: o.two })); }
+  { const [x, z] = P(0, -28 * s); ctx.at(x, z, rot, (b, r) => HERITAGE.roumon(b, { nx: 3, w: 7.4 * s, d: 4.3 * s, H: 9.6 * s, sign: signMat(o.name || '', 'board').name, body: o.body || 'wood' })); }
   const sando = []; for (let z = -34 * s; z <= -8 * s; z += 3) sando.push(P(0, z)); ctx.strip('laneStone', sando, 3 * s);
   for (const sx of [-1, 1]) for (const len of [12 * s]) { const [x, z] = P(sx * (5 * s + len / 2), -28 * s); ctx.at(x, z, rot, (b) => ST.dobei(b, len)); }
   for (let z = -22 * s; z < -10 * s; z += 6) for (const sx of [-1, 1]) { const [x, zz] = P(sx * 2.6 * s, z); ctx.at(x, zz, rot, (b, r) => ST.toro(b, r, { s: 1.15 })); }
-  { const [x, z] = P(0, 4 * s); ctx.at(x, z, rot, (b, r) => ST.hondo(b, r, { s: s * (o.big || 1), roof: o.roof, body: o.body, stamp: o.stamp })); }
+  { const [x, z] = P(0, 4 * s); ctx.at(x, z, rot, (b, r) => { const k = s * (o.big || 1); HERITAGE.butsudo(b, { nx: 5, nz: 5, w: 12 * k, d: 10.4 * k, h: 4.4 * k, roof: o.roof || 'kawara', body: o.body || 'wood', stamp: o.stamp }); }); }
   { const [x, z] = P(12 * s, -14 * s); ctx.at(x, z, rot, (b, r) => ST.shoro(b, r, { s: 0.9 })); }
-  if (o.pagoda) { const [x, z] = P(-13 * s, -10 * s); ctx.at(x, z, rot, (b, r) => ST.pagoda(b, r, { tiers: o.pagoda, s: 0.9 })); }
+  if (o.pagoda) { const [x, z] = P(-13 * s, -10 * s); ctx.at(x, z, rot, (b, r) => HERITAGE.sotou(b, { tiers: o.pagoda, w: 4.6, H: 21, roof: 'kawara', body: 'wood' })); }
   if (o.tahoto) { const [x, z] = P(-15 * s, -6 * s); ctx.at(x, z, rot, (b, r) => ST.tahoto(b, r, { s: o.tahoto })); }
   { const [x, z] = P(15 * s, 6 * s); if (ctx.free(x, z, 2)) ctx.at(x, z, rot - 1.57, (b, r) => ST.machiya(b, r, { w: 9, d: 7, two: false })); }
   for (let i = 0; i < (o.graves ?? 8); i++) { const [x, z] = P(-16 * s + (i % 4) * 1.5, 14 * s + Math.floor(i / 4) * 1.6); ctx.at(x, z, rot, (b, r) => ST.gorinto(b, r, { s: 0.8 + r() * 0.5 })); }
@@ -306,7 +308,7 @@ const FEAT = {
 };
 function iseShrine(ctx, name, bridge, s = 1) { // 神明造の正宮。四重の垣の奥、隣に古殿地
   const p = ctx.place, up = uphill(p, 0.6); const c = { x: p.x + Math.cos(up) * p.R * 0.3, z: p.z + Math.sin(up) * p.R * 0.3, rot: faceRot(-Math.cos(up), -Math.sin(up)) }; const P = (lx, lz) => rel(c, lx, lz);
-  siteFor(c, 84 * s, -46 * s, 22 * s); ctx.claim(c.x, c.z, 30 * s); ctx.done = true;
+  siteFor(c, 84 * s, -46 * s, 22 * s); p.core = c; ctx.claim(c.x, c.z, 30 * s); ctx.done = true;
   const sando = []; for (let z = -44 * s; z <= -12 * s; z += 3) sando.push(P(0, z)); ctx.strip('laneStone', sando, 4 * s);
   for (const z of [-42 * s, -24 * s]) { const [x, zz] = P(0, z); ctx.at(x, zz, c.rot, (b, r) => ST.torii(b, r, { s: 1.5 * s, style: 'shinmei' })); }
   { const [x, z] = P(-7 * s, -30 * s); ctx.at(x, z, c.rot + 1.57, (b, r) => ST.temizuya(b, r)); }
@@ -314,8 +316,8 @@ function iseShrine(ctx, name, bridge, s = 1) { // 神明造の正宮。四重の
     b.stairs('stoneFlat', 0, 0, -12 * s - 6 * 0.4, 6 * s, 6, 0.22, 0.4); const y = 1.3;
     b.box('stone', 0, -2, 4 * s, 30 * s, 2 + y, 30 * s, 0, 0.04); b.platform(0, 4 * s, 30 * s, 30 * s, y); b.flat('stoneFlat', 0, y + 0.02, 4 * s, 30 * s, 30 * s);
     for (const [fw, h] of [[26 * s, 2.4], [18 * s, 2.0]]) for (const [lx, lz, len, rr] of [[0, 4 * s - fw / 2, fw, 0], [0, 4 * s + fw / 2, fw, 0], [-fw / 2, 4 * s, fw, 1.57], [fw / 2, 4 * s, fw, 1.57]]) { if (lz < 0 && rr === 0) { for (const sx of [-1, 1]) { b.push(sx * (fw / 4 + 1.2), y, lz, 0); ST.fence(b, fw / 2 - 2.4, 'woodNew', h); b.pop(); } b.push(0, y, lz, 0); ST.torii(b, r, { s: 0.75, style: 'shinmei' }); b.pop(); } else { b.push(lx, y, lz, rr); ST.fence(b, len, 'woodNew', h); b.pop(); } }
-    b.push(0, y, 6 * s, 0); ST.honden(b, r, { s: 1.35 * s, style: 'shinmei' }); b.pop();
-    for (const sx of [-1, 1]) { b.push(sx * 8 * s, y, 9 * s, 0); ST.honden(b, r, { s: 0.7 * s, style: 'shinmei' }); b.pop(); }
+    b.push(0, y, 6 * s, 0); HERITAGE.shinmei(b, { s, katsuo: name[0] === '皇' ? 10 : name[0] === '豊' ? 9 : 6 }); b.pop();
+    for (const sx of [-1, 1]) { b.push(sx * 8 * s, y, 9 * s, 0); HERITAGE.shinmei(b, { s: 0.42 * s, katsuo: 6 }); b.pop(); }
     b.panel('white', 0, y + 0.3, -9 * s + 4 * s - 0.2, 3, 1.9, 0); b.prop('saisen', 0, y, 4 * s - 13.6 * s); b.poi('altar', 0, 4 * s - 15 * s, { kind: 'shrine', stamp: true }, y);
     // 古殿地（遷宮を終えたばかりの旧い敷地）
     b.box('stone', 34 * s, -2, 4 * s, 26 * s, 2 + y * 0.6, 26 * s, 0, 0.04); b.flat('stoneFlat', 34 * s, y * 0.6 + 0.02, 4 * s, 26 * s, 26 * s); b.platform(34 * s, 4 * s, 26 * s, 26 * s, y * 0.6); b.push(34 * s, y * 0.6, 4 * s, 0); ST.koya(b, r, { w: 1.6, d: 1.6, roof: 'thatch' }); b.pop(); b.poi('survey', 20 * s, -10 * s, { f: 'torii' });
@@ -335,6 +337,8 @@ function onsen(ctx, name) { // 湯治場：湯小屋、湯けむり、湯桶
   ctx.spots.push({ x: x - rv.dx * 4, z: z - rv.dz * 4 });
 }
 
+const middle = (place, f) => { const st = streetsOf(place)[0]; if (!st) return null; const i = Math.floor(st.pts.length * f), m = st.pts[i], a = st.pts[Math.max(0, i - 2)], dx = m[0] - a[0], dz = m[1] - a[1], l = Math.hypot(dx, dz) || 1; return { x: m[0], z: m[1], dx: dx / l, dz: dz / l }; };
+const LAND = makeLandmarks({ HF, rel, faceRot, uphill, siteFor }), LTOOLS = { street: middle, river: riverOf };
 function buildSettlement(place) {
   const ctx = new Ctx(place, hashStr(place.id)); const r = ctx.r, t = place.t; const lore = LORE.PLACE_LORE?.[place.id] || {};
   const streets = streetsOf(place); const pref = [...(SHOP_PREF[place.id] || []), ...(SHOP_BY_TYPE[t] || ['aramono'])];
@@ -346,18 +350,18 @@ function buildSettlement(place) {
   ctx.at(mid.x, mid.z, mid.rot || 0, (b) => { b.box('woodNew', 0, 0, 0, 0.2, 1.9, 0.2); b.panel(signMat(place.name.replace(/[ 　・].*$/, '').slice(0, 5), 'board').name, 0, 0.75, -0.11, 0.4, 1.15, 0, true); b.solid(0, 0, 0.3, 0.3, 0, 1.9, 'wood'); });
   ctx.spots.unshift({ x: mid.x, z: mid.z, main: true });
   // その場所だけの造り
-  for (const f of place.f) if (FEAT[f]) FEAT[f](ctx);
+  const land = LAND[place.id]; if (land?.fn) land.fn(ctx, LTOOLS); for (const f of place.f) if (FEAT[f] && !land?.skip?.includes(f)) FEAT[f](ctx);
   // 種別ごとの核
   const up = uphill(place); const ux = Math.cos(up), uz = Math.sin(up);
   if (t === 'castle') {
-    const tc = { x: place.x + ux * place.R * 0.5, z: place.z + uz * place.R * 0.5, rot: faceRot(-ux, -uz) }; siteFor(tc, 46, -24, 20, true); const rot = tc.rot; ctx.claim(tc.x, tc.z, 22);
-    const T = TENSHU[place.id];
+    const tc = { x: place.x + ux * place.R * 0.5, z: place.z + uz * place.R * 0.5, rot: faceRot(-ux, -uz) }; siteFor(tc, land?.renritsu ? 60 : 46, land?.renritsu ? -36 : -24, 22, true); place.core = tc; const rot = tc.rot; ctx.claim(tc.x, tc.z, 22);
+    const T = land?.tenshu;
     ctx.at(tc.x, tc.z, rot, (b, rr) => {
-      if (T) ST.tenshu(b, rr, T); else { ST.ishigaki(b, 26, 5, 20); b.platform(0, 0, 26, 20, 5); b.push(0, 5, 0, 0); ST.machiya(b, rr, { w: 12, d: 8, two: false }); b.pop(); }
-      for (const sx of [-1, 1]) { b.push(sx * 13, 0, -19, 0); ST.dobei(b, 16); b.pop(); } b.push(0, 0, -19, 0); ST.gate(b, rr, { w: 4, sign: '御城' }); b.pop();
-      for (const sx of [-1, 1]) { b.push(sx * 21, 0, -3, 1.57); ST.dobei(b, 32); b.pop(); }
+      const F = land?.renritsu ? 11 : 0; if (T) castleKeep(b, land); else { ST.ishigaki(b, 26, 5, 20); b.platform(0, 0, 26, 20, 5); b.push(0, 5, 0, 0); ST.machiya(b, rr, { w: 12, d: 8, two: false }); b.pop(); }
+      for (const sx of [-1, 1]) { b.push(sx * (13 + F * 0.2), 0, -19 - F, 0); ST.dobei(b, 16 + F * 0.4); b.pop(); } b.push(0, 0, -19 - F, 0); ST.gate(b, rr, { w: 4, sign: '御城' }); b.pop();
+      for (const sx of [-1, 1]) { b.push(sx * (21 + F * 0.4), 0, -3 - F / 2, 1.57); ST.dobei(b, 32 + F); b.pop(); }
     });
-    ctx.spots.push({ x: rel(tc, 0, -23)[0], z: rel(tc, 0, -23)[1] });
+    ctx.spots.push({ x: rel(tc, 0, land?.renritsu ? -34 : -23)[0], z: rel(tc, 0, land?.renritsu ? -34 : -23)[1] });
     // 武家屋敷：門と土塀の並ぶ一角
     for (let k = 0; k < 4 + place.s; k++) { const a = up + (r() - 0.5) * 2.2, d = place.R * (0.2 + r() * 0.3); const x = place.x + Math.cos(a) * d, z = place.z + Math.sin(a) * d; if (ctx.ok(x, z, 8)) { ctx.claim(x, z, 8.4); ctx.at(x, z, rot + Math.round((r() - 0.5) * 2) * 1.57, (b, rr) => { b.push(0, 0, -6.4, 0); ST.gate(b, rr, {}); b.pop(); for (const sx of [-1, 1]) { b.push(sx * 4.6, 0, -6.4, 0); ST.dobei(b, 5.4); b.pop(); } ST.machiya(b, rr, { w: 9, d: 7, two: false }); }); } }
   }
@@ -449,7 +453,7 @@ function roadsideFeatures() {
 export class Sites {
   constructor(scene) {
     initKit(); this.scene = scene; this.sites = []; this.active = new Set(); this.onBuilt = null; this.onRemoved = null;
-    for (const p of world.places) this.sites.push({ id: p.id, place: p, x: p.x, z: p.z, R: Math.max(p.R, p.farm ? p.farm.r * 0.9 : 0) + 30, build: () => buildSettlement(p) });
+    for (const p of world.places) this.sites.push({ id: p.id, place: p, x: p.x, z: p.z, R: Math.max(p.R, p.farm ? p.farm.r * 0.9 : 0) + 30, build: () => { const q = globalThis.KII?.state?.settings.quality; setDetail(q === 'low' || q === 'medium' || matchMedia('(pointer: coarse)').matches); return buildSettlement(p); } });
     for (const c of roadsideFeatures()) this.sites.push({ id: 'rs' + c.x + ',' + c.z, x: c.x, z: c.z, R: RS * 0.75, build: () => { const ctx = new Ctx({ x: c.x, z: c.z, y: HF.sample(c.x, c.z), R: RS, id: 'rs', f: [], t: 'road', s: 1 }, hashStr('rs' + c.x + c.z)); for (const f of c.list) { try { f.fn(ctx); } catch (e) { console.warn('roadside', e); } } return ctx.b; } });
   }
   // 1 回に 1 か所だけ建てる。force なら範囲内を全部

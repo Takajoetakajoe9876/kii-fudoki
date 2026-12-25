@@ -1,5 +1,6 @@
 // 木と草。近くは一本ずつの木、中距離は簡単な円錐、遠くは地面の色（terrain.js）で森を見せる。
 import * as THREE from '../lib/three.module.min.js';
+import { KEEP_A } from './keepa.js';
 import * as HF from './heightfield.js';
 import { H_REAL_TO_GAME } from './config.js';
 import { U, patch, mergeParts, rng, texFile } from './gfx.js';
@@ -144,7 +145,7 @@ export class Vegetation {
     const geos = { sugi: geoSugi(), shii: geoBroad(11, 3.4, 3.1, 11, 1.75, 1, 23), matsu: geoMatsu(), take: geoTake(), sakura: geoBroad(23, 2.3, 2.6, 10, 1.45, 4, 19), momiji: geoBroad(31, 3.0, 2.6, 10, 1.55, 5, 19), mikan: geoBroad(47, 0.8, 1.25, 6, 1.1, 6, 13, 0.1), ume: geoBroad(53, 1.2, 1.4, 7, 1.25, 7, 10, 0.6) };
     this.geos = geos;
     this.near = SPECIES.map((s) => {
-      const mat = leafPatch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: s.id === 'shii' || s.id === 'mikan' ? 0.72 : 0.95, envMapIntensity: 0.85, map: leavesTex, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide }), 'tree', s.id);
+      const mat = leafPatch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: s.id === 'shii' || s.id === 'mikan' ? 0.72 : 0.95, envMapIntensity: 0.85, map: leavesTex, alphaTest: 0.42, alphaToCoverage: true, ...KEEP_A, side: THREE.DoubleSide }), 'tree', s.id);
       const im = new THREE.InstancedMesh(geos[s.id], mat, 2600); im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
       im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(2600 * 3), 3);
       // 影を描くときだけ、近い木（並びの先頭）にしぼる
@@ -155,7 +156,7 @@ export class Vegetation {
     // 草・羊歯・稲
     const tuftGeo = (() => { const g1 = new THREE.PlaneGeometry(1, 1); g1.translate(0, 0.5, 0); const g2 = g1.clone().rotateY(Math.PI / 2); return mergeParts([{ geo: g1, leaf: 1 }, { geo: g2, leaf: 1 }]); })();
     const mk = (tex, cap, nv = 1) => {
-      const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.4, alphaToCoverage: true, roughness: 1, envMapIntensity: 0.8, side: THREE.DoubleSide, vertexColors: false });
+      const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.4, alphaToCoverage: true, ...KEEP_A, roughness: 1, envMapIntensity: 0.8, side: THREE.DoubleSide, vertexColors: false });
       patch(m, 'tuft' + nv, (sh) => {
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec4 uWind;')
           .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -203,7 +204,7 @@ export class Vegetation {
       // 耕地でも、畦や屋敷まわりには少し木を残す
       const orch = HF.S.farm > 0.3 && HF.S.paddy < 0.1 ? 0.25 : 0;
       if (r3 > Math.max(f, orch) * 0.95) continue;
-      if (HF.S.roadD < 3.2 || h < 1.3) continue;
+      if (HF.S.roadD < 3.2 || h < 1.3 || HF.inPrecinct(x, z, 2)) continue;
       const sp = this.speciesAt(x, z, h, HF.hash2(gx * 13 + 3, gz * 17 + 1));
       out.push(x, h, z, f > 0.5 ? 1.15 + Math.pow(HF.hash2(gx + 5, gz + 9), 1.6) * 0.95 : 0.8 + HF.hash2(gx + 5, gz + 9) * 0.6, r1 * 6.28, sp, 0.78 + r2 * 0.4);
     }
@@ -226,6 +227,7 @@ export class Vegetation {
     const gtx = Math.floor(px / GRASS_TILE), gtz = Math.floor(pz / GRASS_TILE), gk = gtx + ',' + gtz;
     if (gk !== this.lastGrass || seasonChanged) { this.lastGrass = gk; this.fillGrass(px, pz, gtx, gtz, season); }
   }
+  replant() { this.nearTiles?.clear(); this.farTiles?.clear(); this.lastNear = null; }
   plant(list) { for (const e of list) this.extra.add({ ...e, sp: SP[e.id || 'sugi'], src: list }); this.lastNear = null; }
   unplant(list) { for (const e of this.extra) if (e.src === list) this.extra.delete(e); this.lastNear = null; }
   fillNear(px, pz, tx, tz) {
@@ -253,7 +255,7 @@ export class Vegetation {
     this.impRT = new THREE.WebGLRenderTarget(2048, 1536, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 });
     this.impN = new THREE.WebGLRenderTarget(2048, 1536, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 });
     this.frames = Array.from({ length: 12 }, () => new THREE.Vector2(6, 8));
-    const m = new THREE.MeshStandardMaterial({ map: this.impRT.texture, alphaTest: 0.4, alphaToCoverage: true, roughness: 1, envMapIntensity: 0.75 });
+    const m = new THREE.MeshStandardMaterial({ map: this.impRT.texture, alphaTest: 0.4, alphaToCoverage: true, ...KEEP_A, roughness: 1, envMapIntensity: 0.75 });
     patch(m, 'treefar', (sh) => {
       sh.uniforms.uFrame = { value: this.frames }; sh.uniforms.tImpN = { value: this.impN.texture };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iPos; attribute vec4 iCol; varying vec3 vTint; varying vec3 vRt; varying vec3 vTc; uniform vec2 uFrame[12];')
@@ -319,7 +321,7 @@ export class Vegetation {
         const gx = gx0 + a, gz = gz0 + b; const r1 = HF.hash2(gx * 5 + 3, gz * 3 + 11), r2 = HF.hash2(gx * 9 + 1, gz * 7 + 5);
         const x = (gx + r1) * 2, z = (gz + r2) * 2; if (Math.hypot(x - px, z - pz) > GRASS_R) continue;
         const h = HF.sample(x, z); const S = HF.S;
-        if (h < 1.0 || S.road > 0.62 || S.gravel > 0.4) continue; const town = S.town > 0.5; if (town && r2 > 0.7) continue; // 人の踏む所はまばらに
+        if (h < 1.0 || S.road > 0.62 || S.gravel > 0.4 || HF.inPrecinct(x, z, -1)) continue; const town = S.town > 0.5; if (town && r2 > 0.7) continue; // 人の踏む所はまばらに
         const rot = r1 * 6.28, farmed = S.farm > 0.2;
         if (S.paddy > 0.5 && Math.abs(HF.baseH(x + 3, z) - HF.baseH(x - 3, z)) + Math.abs(HF.baseH(x, z + 3) - HF.baseH(x, z - 3)) < 1.3) { // 稲は株を詰めて植える
           if (cr >= 5996) continue;

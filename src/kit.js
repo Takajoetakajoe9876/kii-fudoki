@@ -10,23 +10,24 @@ const PBR = {
   wood: ['wood', 2.6, 1.3], woodH: ['woodH', 1.25, 1], woodNew: ['woodNew', 1.6, 1], yaki: ['wood', 2.2, 1.5, 0x57524e], woodGrey: ['woodGrey', 2.4, 1.4], beam: ['beam', 1.1, 1.2], plaster: ['plaster', 3.2, 1], earth: ['earth', 2.6, 1.3], thatch: ['thatch', 2.4, 1.2],
   kawara: ['kawara', 2.16, 1.15], hiwada: ['hiwada', 1.7, 1.1], ishioki: ['ishioki', 2.2, 1.2], stone: ['stone', 3.0, 1.2], stoneFlat: ['pave', 2.6, 1], moss: ['moss', 1.7, 1.2], namako: ['namako', 1.25, 1], straw: ['straw', 0.8, 1.2],
   soil: ['g_soil', 2.4, 1], rope: ['straw', 0.35, 1.4, 0xd8c8a0], redcloth: ['cloth', 0.5, 1, 0x94302a], indigo: ['cloth', 0.5, 1, 0x2f3f55], white: ['cloth', 0.5, 1, 0xf2ecdc], noren: ['cloth', 0.6, 1, 0x2b3b52],
-  ibushi: ['plaster', 1.4, 0.7, 0x62656a], vermilion: ['beam', 1.6, 0.8, 0], boatRed: ['woodGrey', 2, 1, 0xd04a34], boatBlue: ['woodGrey', 2, 1, 0x3a78a8], bark: ['bark', 1.6, 1.3], paveSoil: ['g_gravel', 1.6, 1],
+  ibushi: ['plaster', 1.4, 0.7, 0x62656a], vermilion: ['beam', 1.6, 0.8, 0], boatRed: ['woodGrey', 2, 1, 0xd04a34], boatBlue: ['woodGrey', 2, 1, 0x3a78a8], bark: ['bark', 1.6, 1.3], paveSoil: ['g_gravel', 1.6, 1], gravelW: ['g_gravel', 1.7, 0.8, 0xe9e0cf],
 };
 let noiseTex = null;
 // 建物に共通の「使い込み」：大きなむら、裾の泥はね、雨の濡れ、上向き面の雪と苔
 function weather(m, o = {}) {
-  patch(m, 'wx' + (o.red ? 'r' : '') + (o.sat || 0) + (o.wall ? 'w' : ''), (sh) => {
+  patch(m, 'wx' + (o.red ? 'r' : '') + (o.sat || 0) + (o.wall ? 'w' : '') + (o.edge ? 'e' : ''), (sh) => {
     sh.uniforms.tNz = { value: noiseTex || (noiseTex = noiseTexture(256)) };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGr; varying float vGr; varying vec3 vWp; varying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGr = aGr; vWp = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vWn = normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn; varying float vGr; uniform sampler2D tNz; uniform float uWet; uniform float uSnow;')
       .replace('#include <map_fragment>', `#include <map_fragment>
-  ${o.red ? 'diffuseColor.rgb = mix( vec3( 0.52, 0.075, 0.03 ), diffuseColor.rgb * 1.6, 0.16 ) * ( 0.75 + dot( diffuseColor.rgb, vec3( 3.2 ) ) );' : ''}
+  ${o.red ? 'diffuseColor.rgb = mix( vec3( 0.235, 0.050, 0.028 ), diffuseColor.rgb * 1.3, 0.34 ) * ( 0.75 + dot( diffuseColor.rgb, vec3( 3.2 ) ) );' : ''}
   vec4 wz = texture2D( tNz, vec2( vWp.x + vWp.z, vWp.y * 0.6 + vWp.x * 0.4 ) * 0.047 ); vec4 wz2 = texture2D( tNz, vec2( vWp.x - vWp.z, vWp.y ) * 0.31 );
   diffuseColor.rgb *= 0.80 + 0.30 * wz.r + 0.14 * wz2.g; diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.06, 0.99, 0.90 ), wz.b );
+  ${o.edge ? 'if ( vGr < 0.12 + 0.52 * wz2.r + 0.34 * texture2D( tNz, vWp.xz * 1.7 ).r ) discard;' : ''}
   ${o.sat ? `diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.35, 0.5, 0.15 ) ) ) * vec3( 1.05, 1.0, 0.93 ), ${o.sat.toFixed(2)} );` : ''}
   if ( vGr > 5.0 ) { float gh = vGr - 10.0, up = 1.0 - smoothstep( 0.3, 0.7, abs( vWn.y ) ), hx = vWp.x + vWp.z;
     float st1 = texture2D( tNz, vec2( hx * 0.83, vWp.y * 0.035 ) ).g, st2 = texture2D( tNz, vec2( hx * 0.27 + 0.4, vWp.y * 0.02 ) ).r; // 雨だれの筋
-    diffuseColor.rgb *= mix( 1.0, ${o.wall ? '0.62 + 0.62 * st1 * ( 0.55 + 0.75 * st2 )' : '0.76 + 0.46 * st1'}, up );
+    diffuseColor.rgb *= mix( 1.0, ${o.wall ? '0.86 + 0.22 * st1 * ( 0.5 + 0.8 * st2 )' : '0.76 + 0.46 * st1'}, up );
     float sp = ( 1.0 - smoothstep( 0.02, 0.38 + 0.55 * wz2.r, gh ) ) * up; diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.45 + vec3( 0.080, 0.062, 0.040 ), sp * 0.62 ); // 裾の泥はね
     diffuseColor.rgb *= mix( 1.0, 0.55 + 0.45 * smoothstep( -0.05, 0.22, gh ), up ); }
   float wUp = smoothstep( 0.25, 0.9, vWn.y ); diffuseColor.rgb *= 1.0 - uWet * ( 0.18 + 0.22 * wUp );
@@ -41,7 +42,7 @@ function def(name, tex, o = {}) {
   if (o.emissive) {
     m.emissive = new THREE.Color(o.emissive); m.emissiveMap = tex || null; m.emissiveIntensity = o.emissiveIntensity ?? 1;
     patch(m, 'glow', (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= uNight;'); });
-  } else if (T) weather(m, { red: name === 'vermilion', sat: { wood: 0.42, woodGrey: 0.3, woodH: 0.3, beam: 0.4, yaki: 0.6, stone: 0.35, stoneFlat: 0.45, namako: 0.4, earth: 0.42 }[name], wall: name === 'plaster' || name === 'earth' }); else patch(m, 'kit');
+  } else if (T) weather(m, { red: name === 'vermilion', sat: { wood: 0.42, woodGrey: 0.3, woodH: 0.3, beam: 0.4, yaki: 0.6, stone: 0.35, stoneFlat: 0.45, namako: 0.4, earth: 0.42 }[name], edge: name === 'gravelW', wall: name === 'plaster' || name === 'earth' }); else patch(m, 'kit');
   m.name = name; M[name] = m; MAT_INFO[name] = { tile: P ? P[1] : o.tile || 2, sound: o.sound || 'wood', noShadow: !!o.noShadow, fit: P ? false : !!o.fit };
   return m;
 }
@@ -102,6 +103,7 @@ export function initKit() {
   }), { sound: 'wood', noShadow: true, fit: true, emissive: 0xff9a48, emissiveIntensity: 2.2 });
   room(M.dark);
   def('noren', null, { sound: 'cloth' });
+  def('green', null, { color: 0x3a5244, sound: 'wood', rough: 0.85 });
   def('redcloth', null, { color: 0xa82020, sound: 'cloth', rough: 1 });
   def('indigo', null, { color: 0x243a5a, sound: 'cloth', rough: 1 });
   def('white', null, { color: 0xe9e4d6, sound: 'cloth', rough: 1 });
@@ -121,7 +123,7 @@ export function initKit() {
   def('skin', null, { color: 0xd9a47c, sound: 'cloth' });
   def('soil', null, { sound: 'earth' });
   def('leafy', pixelTexture(64, 93, (x, y, a, b, c, r) => { const v = (b - 0.5) * 70 + (r() - 0.5) * 30; return [54 + v * 0.5, 92 + v, 38 + v * 0.4]; }), { tile: 1.5, sound: 'leaf', rough: 1 });
-  def('pond', null, { color: 0x29504a, sound: 'water', rough: 0.08, metal: 0.2, noShadow: true });
+  def('pond', null, { color: 0x141d17, sound: 'water', rough: 0.06, metal: 0, noShadow: true });
   def('ceramic', null, { color: 0x6a4a34, sound: 'ceramic', rough: 0.4 });
   def('ceramicBlue', null, { color: 0xdcdfe2, sound: 'ceramic', rough: 0.3 });
   def('orange', null, { color: 0xe88a1c, sound: 'leaf', rough: 0.8 });
@@ -137,7 +139,7 @@ export function initKit() {
     patch(m, nm, (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vEd;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvEd = uv; vec2 wxz = ( modelMatrix * vec4( position, 1.0 ) ).xz * 0.42; vMapUv = wxz; vNormalMapUv = wxz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vEd; uniform float uWet;').replace('#include <map_fragment>', `vec4 lc = texture2D( map, vMapUv ); float lr = texture2D( map, vMapUv * 0.53 ).g * ${nm === 'lane' ? '2.2' : '0.6'}; float le = abs( vEd.x * 2.0 - 1.0 ); diffuseColor.rgb = lc.rgb * ${nm === 'lane' ? '1.5' : '1.0'} * ( 1.0 - uWet * 0.3 ); diffuseColor.a = 1.0 - smoothstep( ${nm === 'lane' ? '0.35 + lr * 0.4, 0.7 + lr * 0.35' : '0.86, 0.98'}, le );`); });
     m.name = nm; M[nm] = m; MAT_INFO[nm] = { tile: 1, sound: 'earth', noShadow: true, fit: true };
-  } def('paveSoil', null, { sound: 'stone' });
+  } def('paveSoil', null, { sound: 'stone' }); Object.assign(def('gravelW', null, { sound: 'stone', noShadow: true }), { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   return M;
 }
 export const mats = M;

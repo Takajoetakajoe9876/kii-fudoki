@@ -213,3 +213,8 @@ export function forestAt(x, z, s = S) {
   if (s.h < 2.5) f *= (s.h - 1.2) / 1.3;
   return f < 0 ? 0 : f > 1 ? 1 : f;
 }
+
+// 社寺の境内：森の木を生やさず、草を抑える四角い区画（真ん中の x,z と向き、半幅、半奥行）
+export const PRECINCTS = [];
+export function addPrecinct(x, z, rot, w, d) { if (PRECINCTS.some((p) => Math.abs(p.x - x) + Math.abs(p.z - z) < 1)) return; PRECINCTS.push({ x, z, c: Math.cos(rot), s: Math.sin(rot), w: w / 2, d: d / 2, r: Math.hypot(w, d) / 2 }); }
+export function inPrecinct(x, z, m = 0) { for (const p of PRECINCTS) { const dx = x - p.x, dz = z - p.z; if (Math.abs(dx) > p.r + m || Math.abs(dz) > p.r + m) continue; if (Math.abs(dx * p.c - dz * p.s) < p.w + m && Math.abs(dx * p.s + dz * p.c) < p.d + m) return true; } return false; }

@@ -241,7 +241,7 @@ export const ST = {
     return { w: 15 * s + 5, d: 12 * s + 5 };
   },
   // ── 土塀・石垣・柵
-  dobei(b, len, o = {}) { b.box('stone', 0, -1.5, 0, len, 1.9, 0.9, 0, 0.05); b.box('plaster', 0, 0.4, 0, len, 1.5, 0.5); b.gable('kawara', 0, 1.9, 0, len, 0.5, 0.28, 0.25, 0.1, null, 0); b.solid(0, 0, len, 0.7, -1, 2.4, 'plaster'); },
+  dobei(b, len, o = {}) { b.box('stone', 0, -1.5, 0, len, 1.9, 0.9, 0, 0.05); b.box('plaster', 0, 0.4, 0, len, 1.46, 0.46); b.gable('kawara', 0, 1.92, 0, len, 0.5, 0.28, 0.25, 0.1, null, 0); b.solid(0, 0, len, 0.7, -1, 2.4, 'plaster'); },
   ishigaki(b, len, h, depth = 1.2) { b.box('stone', 0, -1.5, 0, len, h + 1.5, depth, 0, 0.12); b.solid(0, 0, len, depth, -1.5, h, 'stone'); },
   fence(b, len, mat = 'bamboo', h = 1.3) { b.panel(mat, 0, 0, 0, len, h, 0); for (let i = 0; i <= Math.ceil(len / 1.8); i++) b.box('beam', -len / 2 + (len * i) / Math.ceil(len / 1.8), 0, 0, 0.08, h + 0.1, 0.08); b.solid(0, 0, len, 0.15, 0, h, mat === 'bamboo' ? 'bamboo' : 'wood'); },
   // ── 門（薬医門）

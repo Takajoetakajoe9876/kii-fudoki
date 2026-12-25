@@ -6,7 +6,7 @@ import { world } from './world.js';
 import { Builder, initKit, signMat } from './kit.js';
 import { ST, SHOPS } from './structures.js';
 import { HERITAGE } from './heritage.js';
-import { makeLandmarks, castleKeep, setDetail } from './landmarks.js';
+import { makeLandmarks, castleKeep, okaguchi, setDetail } from './landmarks.js';
 import { addSet, removeSet } from './collide.js';
 import { rng } from './gfx.js';
 import * as LORE from './lore.js';
@@ -358,7 +358,7 @@ function buildSettlement(place) {
     const T = land?.tenshu;
     ctx.at(tc.x, tc.z, rot, (b, rr) => {
       const F = land?.renritsu ? 11 : 0; if (T) castleKeep(b, land); else { ST.ishigaki(b, 26, 5, 20); b.platform(0, 0, 26, 20, 5); b.push(0, 5, 0, 0); ST.machiya(b, rr, { w: 12, d: 8, two: false }); b.pop(); }
-      for (const sx of [-1, 1]) { b.push(sx * (13 + F * 0.2), 0, -19 - F, 0); ST.dobei(b, 16 + F * 0.4); b.pop(); } b.push(0, 0, -19 - F, 0); ST.gate(b, rr, { w: 4, sign: '御城' }); b.pop();
+      for (const sx of [-1, 1]) { b.push(sx * (13 + F * 0.45), 0, -19 - F, 0); ST.dobei(b, 16 + F * 0.4); b.pop(); } b.push(0, 0, -19 - F, 0); if (land?.renritsu) okaguchi(b); else ST.gate(b, rr, { w: 4, sign: '御城' }); b.pop();
       for (const sx of [-1, 1]) { b.push(sx * (21 + F * 0.4), 0, -3 - F / 2, 1.57); ST.dobei(b, 32 + F); b.pop(); }
     });
     ctx.spots.push({ x: rel(tc, 0, land?.renritsu ? -34 : -23)[0], z: rel(tc, 0, land?.renritsu ? -34 : -23)[1] });

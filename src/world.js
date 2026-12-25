@@ -7,7 +7,7 @@ export const world = { places: [], placeById: {}, routes: [], routeById: {}, riv
 const R_BY_SIZE = [0, 34, 58, 92, 135];
 const TYPE_R = { oji: 0.75, pass: 0.62, peak: 0.55, mark: 0.62, temple: 0.9, shrine: 0.9 };
 export const ROAD_W = { kaido: 3.8, kodo: 2.5, trail: 1.7 };
-const NO_FARM = { peak: 1, pass: 1, mark: 1 };
+const NO_FARM = { temple: 1, peak: 1, pass: 1, mark: 1 };
 
 export async function loadWorld(url) {
   const data = await (await fetch(url)).json();

@@ -8,7 +8,7 @@ export const MAT_INFO = {}; // 名前 → { tile(m), sound(打ったときの素
 // 実写と造形計算から焼いた材質（data/tex）。[絵の名, 1 枚の実寸 m, 凹凸の強さ, 色の掛け]
 const PBR = {
   wood: ['wood', 2.6, 1.3], woodH: ['woodH', 1.25, 1], woodNew: ['woodNew', 1.6, 1], yaki: ['wood', 2.2, 1.5, 0x57524e], woodGrey: ['woodGrey', 2.4, 1.4], beam: ['beam', 1.1, 1.2], plaster: ['plaster', 3.2, 1], earth: ['earth', 2.6, 1.3], thatch: ['thatch', 2.4, 1.2],
-  kawara: ['kawara', 2.16, 1.15], hiwada: ['hiwada', 1.7, 1.1], ishioki: ['ishioki', 2.2, 1.2], stone: ['stone', 3.0, 1.2], stoneFlat: ['pave', 2.6, 1], moss: ['moss', 1.7, 1.2], namako: ['namako', 1.25, 1], straw: ['straw', 0.8, 1.2],
+  kawara: ['kawara', 2.16, 1.15], hiwada: ['hiwada', 1.7, 1.1], kokera: ['hiwada', 1.3, 0.7, 0xaab4c0], ishioki: ['ishioki', 2.2, 1.2], stone: ['stone', 3.0, 1.2], stoneFlat: ['pave', 2.6, 1], moss: ['moss', 1.7, 1.2], namako: ['namako', 1.25, 1], straw: ['straw', 0.8, 1.2],
   soil: ['g_soil', 2.4, 1], rope: ['straw', 0.35, 1.4, 0xd8c8a0], redcloth: ['cloth', 0.5, 1, 0x94302a], indigo: ['cloth', 0.5, 1, 0x2f3f55], white: ['cloth', 0.5, 1, 0xf2ecdc], noren: ['cloth', 0.6, 1, 0x2b3b52],
   ibushi: ['plaster', 1.4, 0.7, 0x62656a], vermilion: ['beam', 1.6, 0.8, 0], boatRed: ['woodGrey', 2, 1, 0xd04a34], boatBlue: ['woodGrey', 2, 1, 0x3a78a8], bark: ['bark', 1.6, 1.3], paveSoil: ['g_gravel', 1.6, 1], gravelW: ['g_gravel', 1.7, 0.8, 0xe9e0cf],
 };
@@ -85,7 +85,7 @@ export function initKit() {
   def('earth', null, { sound: 'earth' });
   def('thatch', null, { sound: 'thatch' });
   def('kawara', null, { sound: 'ceramic' });
-  def('hiwada', null, { sound: 'wood' });
+  def('hiwada', null, { sound: 'wood' }); def('kokera', null, { sound: 'wood' });
   def('ishioki', null, { sound: 'wood' });
   def('stone', null, { sound: 'stone' });
   def('stoneFlat', null, { sound: 'stone' });

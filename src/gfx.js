@@ -184,13 +184,23 @@ export function leafTexture() {
 
 // ───────────────── 絵のファイル（data/tex）
 const loader = new THREE.TextureLoader(); const pending = []; const fileTex = new Map();
-// 電話では縦横半分の絵を使う（メモリが足りずに落ちるのを防ぐ）
+// 電話では、GPU がそのまま読める圧縮の絵（data/tex_a）を使う。読めない機種だけ縦横半分の絵（data/tex_s）
 export const SMALL = (() => { try { return matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0; } catch (e) { return false; } })();
 export const TEX_BASE = new URL(SMALL ? '../data/tex_s/' : '../data/tex/', import.meta.url).href;
+let ASTC = false; export const useTextures = (renderer) => { ASTC = SMALL && renderer.extensions.has('WEBGL_compressed_texture_astc'); return ASTC; };
+const RAW = ['people_ex.png', 'people_skn.png', 'sky_clouds.webp'];
+function loadASTC(name, done) {
+  const t = new THREE.CompressedTexture([], 4, 4, THREE.RGBA_ASTC_6x6_Format); t.generateMipmaps = false; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = false; t.version = 0;
+  fetch(new URL('../data/tex_a/' + name + '.astc', import.meta.url)).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((a) => {
+    const d = new DataView(a), b = d.getUint32(4, true); let w = d.getUint32(8, true), h = d.getUint32(12, true), o = 20; const n = d.getUint32(16, true), m = [];
+    for (let i = 0; i < n; i++) { const s = Math.ceil(w / b) * Math.ceil(h / b) * 16; m.push({ data: new Uint8Array(a, o, s), width: w, height: h }); o += s; w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); }
+    t.format = b === 8 ? THREE.RGBA_ASTC_8x8_Format : THREE.RGBA_ASTC_6x6_Format; t.mipmaps = m; t.image.width = m[0].width; t.image.height = m[0].height; t.onUpdate = () => { t.onUpdate = null; }; t.needsUpdate = true;
+  }).catch((e) => console.warn('texture missing', name, e)).then(done); return t;
+}
 export function texFile(name, repeat = true, srgb = true) {
   const k = name + srgb + repeat; let t = fileTex.get(k); if (t) return t; let done; pending.push(new Promise((r) => { done = r; }));
-  t = loader.load(TEX_BASE + name, () => done(), undefined, () => { console.warn('texture missing', name); done(); });
-  t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = SMALL ? 2 : 8; fileTex.set(k, t); return t;
+  if (ASTC && !RAW.includes(name)) t = loadASTC(name, done); else t = loader.load((ASTC ? TEX_BASE.replace('tex_s', 'tex') : TEX_BASE) + name, () => done(), undefined, () => { console.warn('texture missing', name); done(); });
+  t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = SMALL ? 4 : 8; fileTex.set(k, t); return t;
 }
-export const texReady = () => Promise.all(pending);
+export const texReady = (on) => { let n = 0; return Promise.all(pending.map((p) => p.then(() => on && on(++n, pending.length)))); };
 export const pbr = (name) => ({ c: texFile(name + '_c.jpg'), n: texFile(name + '_n.jpg', true, false), r: texFile(name + '_r.jpg', true, false) });

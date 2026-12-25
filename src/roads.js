@@ -13,8 +13,8 @@ export class Roads {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tPave, tPaveN, tSoilN, tGr; varying vec2 vRoad; varying vec2 vRuv; varying vec3 vWp; varying vec3 vWn; uniform float uWet; vec3 kN; float kP;')
         .replace('#include <map_fragment>', `
   vec2 wu = vWp.xz; vec3 dc = mix( texture2D( map, wu * 0.42 ).rgb, texture2D( map, wu.yx * 0.17 + 0.3 ).rgb, 0.4 ) * 1.55; vec4 pc = texture2D( tPave, wu * 0.42 );
-  float bw = texture2D( map, wu * 0.031 ).r * 3.0; float rut = exp( -pow( ( vRuv.x - 0.30 + ( bw - 0.6 ) * 0.05 ) * 13.0, 2.0 ) ) + exp( -pow( ( vRuv.x - 0.70 + ( bw - 0.6 ) * 0.05 ) * 13.0, 2.0 ) );
-  vec3 gc = texture2D( tGr, wu * 0.7 ).rgb; dc = mix( dc, gc * vec3( 1.25, 1.1, 0.85 ), smoothstep( 0.16, 0.30, gc.g ) * 0.45 * ( 1.0 - rut * 0.8 ) ); dc *= 1.0 - rut * ( 0.16 + uWet * 0.3 );
+  float bw = min( texture2D( map, wu * 0.031 ).r * 3.0, 0.9 ); float rut = exp( -pow( ( vRuv.x - 0.30 + ( bw - 0.6 ) * 0.05 ) * 13.0, 2.0 ) ) + exp( -pow( ( vRuv.x - 0.70 + ( bw - 0.6 ) * 0.05 ) * 13.0, 2.0 ) );
+  vec3 gc = texture2D( tGr, wu * 0.7 ).rgb; gc = mix( gc, vec3( dot( gc, vec3( 0.4, 0.5, 0.1 ) ) ) * vec3( 1.08, 1.0, 0.86 ), 0.85 ); dc = mix( dc, gc * vec3( 1.25, 1.1, 0.85 ), smoothstep( 0.16, 0.30, gc.g ) * 0.45 * ( 1.0 - rut * 0.8 ) ); dc *= 1.0 - rut * ( 0.16 + uWet * 0.3 );
   float e = abs( vRuv.x * 2.0 - 1.0 ); float rag = texture2D( map, wu * 0.23 ).g * 2.2 + pc.g * 0.6; kP = smoothstep( 0.35, 0.6, vRoad.x + ( bw - 0.6 ) * 0.4 );
   diffuseColor.rgb = mix( dc, pc.rgb * 1.05, kP ) * ( 1.0 - uWet * 0.32 );
   diffuseColor.a = ( 1.0 - smoothstep( 0.42 + rag * 0.45, 0.72 + rag * 0.35, e + 0.10 ) ) * vRoad.y;

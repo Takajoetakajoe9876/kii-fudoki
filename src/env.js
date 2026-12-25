@@ -76,7 +76,7 @@ void main() {
     cl += uFlash * vec3( 0.8, 0.85, 1.0 ); col = mix( col, cl, cov * smoothstep( 0.0, 0.07, d.y ) * ( 1.0 - uNight * 0.35 ) );
   }
   col = mix( col, uHorizon * mix( vec3( 1.0 ), vec3( 0.86, 0.95, 1.06 ), 0.5 ), smoothstep( 0.07, -0.02, d.y ) );
-  if ( uIbl > 0.5 ) { vec3 gr = ( uHorizon * 0.5 + uZenith * 0.25 + uSunCol * uDay * max( uSunDir.y, 0.0 ) * 1.1 ) * vec3( 0.20, 0.18, 0.115 ); col = mix( min( col, vec3( 4.0 ) ), gr, smoothstep( 0.02, -0.10, d.y ) ); }
+  if ( uIbl > 0.5 ) { vec3 gr = ( uHorizon * 0.5 + uZenith * 0.25 + uSunCol * uDay * max( uSunDir.y, 0.0 ) * 1.1 ) * vec3( 0.24, 0.20, 0.135 ); col = mix( min( col, vec3( 4.0 ) ), vec3( dot( col, vec3( 0.3, 0.55, 0.15 ) ) ), 0.38 ); col = mix( col, gr, smoothstep( 0.02, -0.10, d.y ) ); }
   gl_FragColor = vec4( col, 1.0 );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -147,11 +147,11 @@ void main() {
     // 光
     const night = e < -0.03;
     this.lightDir.copy(night ? this.moonDir : this.sunDir); if (this.lightDir.y < 0.08) { this.lightDir.y = 0.08; this.lightDir.normalize(); }
-    this.sun.color.copy(this.sunCol); this.sun.intensity = sunI * (night ? Math.max(0, this.moonDir.y) * 1.6 + 0.2 : 1) + this.lightning * 3;
+    this.sun.color.copy(this.sunCol); this.sun.intensity = sunI * (night ? 1 : 1.42) * (night ? Math.max(0, this.moonDir.y) * 3.4 + 1.1 : 1) + this.lightning * 3;
     const tx = Math.round(focus.x / 4) * 4, tz = Math.round(focus.z / 4) * 4;
     this.sun.target.position.set(tx, focus.y, tz); this.sun.position.set(tx, focus.y, tz).addScaledVector(this.lightDir, 320);
-    this.hemi.color.copy(this.zenith).lerp(this.horizon, 0.55).multiplyScalar(1.6); this.hemi.groundColor.set(0.36, 0.33, 0.24).multiplyScalar(this.dayLevel * 0.9 + 0.08);
-    this.hemi.intensity = amb * 0.28 + this.lightning; this.scene.environmentIntensity = 0.95;
+    this.hemi.color.copy(this.zenith).lerp(this.horizon, 0.55).multiplyScalar(1.6); this.hemi.groundColor.set(0.46, 0.38, 0.26).multiplyScalar(this.dayLevel * 0.9 + 0.08);
+    this.hemi.intensity = amb * (0.28 + 1.3 * (night ? 1 : 0)) + this.lightning; this.scene.environmentIntensity = 0.98 - 0.16 * this.dayLevel * (1 - overcast);
     // 霧
     const fog = this.scene.fog; fog.color.copy(this.horizon).lerp(this.zenith, 0.25);
     fog.density = 0.00011 + w.rain * 0.0011 + overcast * 0.00018 + (w.fog || 0) * 0.0075 + (w.snow || 0) * 0.0016;

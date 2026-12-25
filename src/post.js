@@ -4,7 +4,7 @@ const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,
 const DEPTH = 'uniform sampler2D tDepth; uniform vec2 uNF; uniform vec2 uProj; float zv(vec2 u){ float d=texture2D(tDepth,u).x; return uNF.x*uNF.y/(uNF.y-d*(uNF.y-uNF.x)); } vec3 vp(vec2 u){ float z=zv(u); return vec3((u*2.0-1.0)*uProj*z,-z); }';
 export class Post {
   constructor(renderer) {
-    this.r = renderer; this.quality = 'high'; this.scene = new THREE.Scene(); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.scene.add(this.quad);
+    this.r = renderer; this.quality = 'high'; this.scale = 1; this.scene = new THREE.Scene(); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.scene.add(this.quad);
     const M = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
     const dep = () => ({ tDepth: { value: null }, uNF: { value: new THREE.Vector2() }, uProj: { value: new THREE.Vector2() } });
     this.ao = M(`varying vec2 vUv; ${DEPTH} uniform vec2 uRes; uniform float uT;
@@ -23,7 +23,7 @@ export class Post {
       vec3 agx(vec3 v){ const mat3 a=mat3(0.842479062253094,0.0423282422610123,0.0423756549057051,0.0784335999999992,0.878468636469772,0.0784336,0.0792237451477643,0.0791661274605434,0.879142973793104);
         const mat3 b=mat3(1.19687900512017,-0.0528968517574562,-0.0529716355144438,-0.0980208811401368,1.15190312990417,-0.0980434501171241,-0.0990297440797205,-0.0989611768448433,1.15107367264116);
         v=a*max(v,vec3(0.0)); v=clamp((log2(max(v,vec3(1e-6)))+12.47393)/(4.026069+12.47393),0.0,1.0); vec3 x2=v*v,x4=x2*x2; v=15.5*x4*x2-40.14*x4*v+31.96*x4-6.868*x2*v+0.4298*x2+0.1191*v-0.00232;
-        float l=dot(v,vec3(0.2126,0.7152,0.0722)); v=pow(max(v,vec3(0.0)),vec3(1.22)); v=mix(vec3(dot(v,vec3(0.2126,0.7152,0.0722))),v,1.30); return pow(max(b*v,vec3(0.0)),vec3(2.2)); }
+        float l=dot(v,vec3(0.2126,0.7152,0.0722)); v=pow(max(v,vec3(0.0)),vec3(1.28)); v=mix(vec3(dot(v,vec3(0.2126,0.7152,0.0722))),v,1.16); return pow(max(b*v,vec3(0.0)),vec3(2.2)); }
       void main(){ vec3 c=texture2D(t,vUv).rgb; { vec2 px=1.0/vec2(textureSize(t,0)); vec3 n4=min(texture2D(t,vUv+vec2(px.x,0.0)).rgb,vec3(4.0))+min(texture2D(t,vUv-vec2(px.x,0.0)).rgb,vec3(4.0))+min(texture2D(t,vUv+vec2(0.0,px.y)).rgb,vec3(4.0))+min(texture2D(t,vUv-vec2(0.0,px.y)).rgb,vec3(4.0)); vec3 cm=min(c,vec3(4.0)); c=max(c*0.6,c+clamp((cm-n4*0.25)*0.38,-cm*0.25,cm*0.25)); } float a=mix(1.0,texture2D(tAO,vUv).r,uAO); float l=dot(c,vec3(0.3,0.59,0.11)); c*=mix(vec3(a),vec3(1.0),smoothstep(0.6,2.0,l)); c+=texture2D(tB1,vUv).rgb*0.10+texture2D(tB2,vUv).rgb*0.09; c+=uSunCol*texture2D(tR,vUv).r*0.34;
         { float ln=dot(c,vec3(0.25,0.60,0.15)); c=mix(c,ln*vec3(0.78,0.94,1.18),uNight*0.70*(1.0-smoothstep(0.02,0.14,ln))*(1.0-smoothstep(2.4,4.5,c.r/max(c.b,0.0005)))); } c=agx(c*uExp); l=dot(c,vec3(0.3,0.59,0.11)); c=mix(c*vec3(0.985,0.995,1.02),c*vec3(1.02,1.0,0.975),smoothstep(0.08,0.7,l));
         vec2 q=vUv-0.5; c*=1.0-dot(q,q)*0.30; c=mix(c*12.92,1.055*pow(max(c,vec3(0.0)),vec3(0.41666))-0.055,step(0.0031308,c)); c+=(fract(sin(dot(gl_FragCoord.xy+uT,vec2(12.9898,78.233)))*43758.5453)-0.5)*0.012; gl_FragColor=vec4(c,1.0); }`,
@@ -31,8 +31,8 @@ export class Post {
     this.resize();
   }
   resize() {
-    const s = this.r.getDrawingBufferSize(new THREE.Vector2()); this.dispose(); const w = Math.max(2, s.x), h = Math.max(2, s.y); const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }; const T = (d) => new THREE.WebGLRenderTarget(Math.max(2, w / d | 0), Math.max(2, h / d | 0), o);
-    this.main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.quality === 'low' ? 0 : 4, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
+    const s = this.r.getDrawingBufferSize(new THREE.Vector2()); this.dispose(); const w = Math.max(2, Math.round(s.x * this.scale)), h = Math.max(2, Math.round(s.y * this.scale)); const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }; const T = (d) => new THREE.WebGLRenderTarget(Math.max(2, w / d | 0), Math.max(2, h / d | 0), o);
+    this.main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.quality === 'low' ? 2 : 4, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
     this.a1 = T(2); this.a2 = T(2); this.b1 = T(4); this.b1b = T(4); this.b2 = T(12); this.b2b = T(12); this.ry = T(4); this.list = [this.main, this.a1, this.a2, this.b1, this.b1b, this.b2, this.b2b, this.ry]; this.w = w; this.h = h;
   }
   dispose() { if (this.list) { this.main.depthTexture.dispose(); this.list.forEach((t) => t.dispose()); } this.list = null; }
@@ -45,6 +45,6 @@ export class Post {
     this.bright.uniforms.t.value = this.main.texture; this.bright.uniforms.uP.value.set(1 / this.w, 1 / this.h); this.pass(this.bright, this.b1); const g = this.gauss.uniforms; const bl = (a, b) => { g.t.value = a.texture; g.uD.value.set(1 / a.width, 0); this.pass(this.gauss, b); g.t.value = b.texture; g.uD.value.set(0, 1 / a.height); this.pass(this.gauss, a); };
     bl(this.b1, this.b1b); g.t.value = this.b1.texture; g.uD.value.set(1 / this.b1.width, 0); this.pass(this.gauss, this.b2); bl(this.b2, this.b2b); bl(this.b2, this.b2b);
     const v = (this._v || (this._v = new THREE.Vector3())).copy(env.sunDir).multiplyScalar(1000).add(camera.position).project(camera); const vis = v.z < 1 && env.sunDir.y > -0.02 ? Math.max(0, 1.3 - Math.max(Math.abs(v.x), Math.abs(v.y)) * 0.6) * (1 - env.weather.cloud * 0.8) : 0; this.rays.uniforms.uSun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, low ? 0 : Math.min(1, vis)); this.pass(this.rays, this.ry);
-    const F = this.final.uniforms; F.t.value = this.main.texture; F.tAO.value = this.a1.texture; F.uAO.value = low ? 0 : 0.92; F.tB1.value = this.b1.texture; F.tB2.value = this.b2.texture; F.tR.value = this.ry.texture; F.uSunCol.value.copy(env.sunCol); F.uExp.value = 1.5 - 0.45 * (env.nightLevel || 0); F.uNight.value = env.nightLevel || 0; F.uT.value = (time * 60) % 97; this.pass(this.final, null); r.shadowMap.autoUpdate = sh;
+    const F = this.final.uniforms; F.t.value = this.main.texture; F.tAO.value = this.a1.texture; F.uAO.value = low ? 0 : 0.92; F.tB1.value = this.b1.texture; F.tB2.value = this.b2.texture; F.tR.value = this.ry.texture; F.uSunCol.value.copy(env.sunCol); F.uExp.value = 1.64 + 0.7 * (env.nightLevel || 0); F.uNight.value = env.nightLevel || 0; F.uT.value = (time * 60) % 97; this.pass(this.final, null); r.shadowMap.autoUpdate = sh;
   }
 }

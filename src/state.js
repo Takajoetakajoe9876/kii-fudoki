@@ -27,7 +27,7 @@ export function freshState() {
     walked: 0,                 // 歩いた道のり（ゲーム内 m）
     ride: null,                // 乗っている駕籠 { from, to, d, fare, fast }
     settings: {
-      volume: 0.8, music: 0.6, quality: small() ? 'low' : 'high',
+      volume: 0.8, music: 0.6, quality: small() ? 'medium' : 'high', qv: 2,
       season: -1, weather: 'auto', clock: 1,       // 季節（-1 は暦どおり）、天気（auto はおまかせ）、時の進み（1 が既定、0 で止まる）
       sens: 1, invertY: false, padSens: 1, dead: 0.15, swapSticks: false, vibrate: true, keys: {}, pad: {}, // 操作。割り当ては既定から変えた分だけ
     },
@@ -44,7 +44,7 @@ export function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (!s || s.v !== 1) return false;
     const f = freshState();
-    Object.assign(state, f, s); const old = s.settings || {}; state.settings = Object.assign(f.settings, old); if (!old.pad && small()) state.settings.quality = 'low'; for (const k of ['keys', 'pad']) if (!state.settings[k] || typeof state.settings[k] !== 'object') state.settings[k] = {};
+    Object.assign(state, f, s); const old = s.settings || {}; state.settings = Object.assign(f.settings, old); if (!old.qv && small()) state.settings.quality = 'medium'; state.settings.qv = 2; for (const k of ['keys', 'pad']) if (!state.settings[k] || typeof state.settings[k] !== 'object') state.settings[k] = {};
     state.inv = Object.assign(f.inv, s.inv || {});
     return true;
   } catch (e) { return false; }

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>紀伊風土記</title>
+<meta name="description" content="紀伊風土記は、文政十三年（1830年）の紀伊半島を歩く三人称のオープンワールドゲームです。実測の標高から起こした地形に、熊野古道、高野山、伊勢、和歌山城下など109か所と45の街道を置いています。道標や宿、社寺を調べると、なぜその道がその形で、なぜそこに宿があるのかが分かります。父の行方を追う本筋と、水争い、抜け荷、不審死などの事件を、聞き込みと証拠で解く推理の遊びもあります。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600&family=Yuji+Syuku&display=swap">
+<style>
+:root { --kii-ground: #101418; --kii-washi: #ece2c8; --kii-sumi: #1a1410; }
+html, body { height: 100%; margin: 0; background: var(--kii-ground); overflow: hidden; overscroll-behavior: none; }
+body { position: fixed; inset: 0; width: 100%; -webkit-text-size-adjust: 100%; }
+#view { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .8s; z-index: 5; }
+.kii-says { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.kii-say { position: absolute; left: 0; top: 0; max-width: 16em; padding: .35em .8em; background: var(--kii-washi); color: var(--kii-sumi); font: 15px/1.6 "Shippori Mincho", "Hiragino Mincho ProN", serif; border-radius: 3px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+.kii-lost { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; padding: 24px; background: rgba(16,20,24,.92); color: var(--kii-washi); font: 17px/1.8 "Hiragino Mincho ProN", serif; }
+</style>
+<link rel="stylesheet" href="./css/ui.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="fade"></div>
+<div id="ui"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

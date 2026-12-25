@@ -1,0 +1,372 @@
+/* 紀伊風土記の画面。絵図・版本・和紙・墨・朱印の見立て。景色の上に和紙の札を置く単一テーマ。 */
+:root {
+  /* 配置の考え：HUD は四隅と上の帯だけ。窓は一度に一枚、和紙の一枚物として中央に置く */
+  --washi: #e8dec5;        /* 和紙の生成り */
+  --washi-deep: #d5c7a3;   /* 焼けた紙・罫 */
+  --sumi: #1e1b18;         /* 墨 */
+  --sumi-soft: #5a5146;    /* 薄墨 */
+  --shu: #b3372a;          /* 朱 */
+  --ai: #2b4a63;           /* 藍 */
+  --kincha: #9a742f;       /* 金茶 */
+  --font-body: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --font-fude: "Yuji Syuku", "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --fs-s: 13px; --fs-m: 15px; --fs-l: 19px; --fs-xl: 28px;
+  --veil: rgba(20, 17, 14, 0.62);
+  color-scheme: dark;
+}
+
+#ui {
+  position: fixed; inset: 0; z-index: 10; pointer-events: none;
+  font-family: var(--font-body); font-size: var(--fs-m); line-height: 1.75; color: var(--sumi);
+  -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none;
+}
+#ui *, #ui *::before, #ui *::after { box-sizing: border-box; }
+#ui [hidden] { display: none !important; }
+#ui button { font: inherit; color: inherit; cursor: pointer; }
+#ui :focus-visible { outline: 2px solid var(--shu); outline-offset: 2px; }
+#ui kbd {
+  font-family: var(--font-body); font-size: 0.85em; line-height: 1; display: inline-block; min-width: 1.7em; text-align: center;
+  padding: 0.28em 0.4em; border: 1px solid currentColor; border-radius: 2px;
+}
+
+/* ── 和紙の地 */
+.kii-paper {
+  background-color: var(--washi);
+  background-image:
+    radial-gradient(ellipse at 18% 12%, rgba(255, 252, 240, 0.55), transparent 55%),
+    radial-gradient(ellipse at 85% 92%, rgba(154, 116, 47, 0.16), transparent 50%),
+    repeating-linear-gradient(93deg, rgba(90, 81, 70, 0.035) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(2deg, rgba(90, 81, 70, 0.03) 0 1px, transparent 1px 11px);
+  color: var(--sumi); color-scheme: light;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(30, 27, 24, 0.25), inset 0 0 60px rgba(154, 116, 47, 0.12);
+}
+.kii-btn {
+  background: transparent; border: 1px solid var(--sumi-soft); border-radius: 2px; padding: 0.35em 1em; min-height: 2.3em;
+  transition: background-color 0.15s, color 0.15s;
+}
+.kii-btn:hover:not(:disabled) { background: var(--sumi); color: var(--washi); }
+.kii-btn[aria-pressed="true"], .kii-btn.is-on { background: var(--ai); border-color: var(--ai); color: var(--washi); }
+.kii-btn:disabled { opacity: 0.45; cursor: default; }
+.kii-btn-shu { border-color: var(--shu); color: var(--shu); }
+.kii-btn-shu:hover:not(:disabled) { background: var(--shu); color: var(--washi); }
+.kii-seal {
+  display: inline-grid; place-items: center; min-width: 1.9em; height: 1.9em; padding: 0 0.3em; flex: none;
+  background: var(--shu); color: var(--washi); font-family: var(--font-fude); font-size: 0.9em; line-height: 1; border-radius: 2px;
+}
+
+/* ── HUD */
+.kii-hud { position: absolute; inset: 0; color: var(--washi); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.6); }
+.kii-hud::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 150px; background: linear-gradient(rgba(20, 17, 14, 0.5), rgba(20, 17, 14, 0.22) 55%, rgba(20, 17, 14, 0)); }
+.kii-compass { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: min(560px, 56vw); height: 46px; }
+.kii-loc { position: absolute; top: 14px; left: 18px; max-width: min(30vw, 320px); }
+.kii-loc-name { font-family: var(--font-fude); font-size: var(--fs-xl); line-height: 1.25; letter-spacing: 0.06em; overflow-wrap: anywhere; }
+.kii-loc-route { font-size: var(--fs-m); letter-spacing: 0.08em; }
+.kii-loc-route::before { content: ""; display: inline-block; width: 1.2em; height: 2px; background: var(--shu); vertical-align: middle; margin-right: 0.5em; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+.kii-loc-meta { font-size: var(--fs-s); opacity: 0.92; letter-spacing: 0.05em; font-variant-numeric: tabular-nums; }
+.kii-purse { position: absolute; top: 16px; right: 18px; display: flex; align-items: baseline; gap: 0.4em; font-variant-numeric: tabular-nums; }
+.kii-purse-label { font-size: var(--fs-s); border: 1px solid currentColor; border-radius: 50%; width: 2.9em; height: 2.9em; display: grid; place-items: center; line-height: 1; align-self: center; }
+.kii-purse-n { font-size: var(--fs-l); }
+.kii-prompt {
+  position: absolute; left: 50%; bottom: 13%; transform: translateX(-50%); display: flex; align-items: center; gap: 0.6em;
+  padding: 0.3em 1em 0.3em 0.6em; background: var(--veil); border-top: 1px solid rgba(232, 222, 197, 0.5); border-bottom: 1px solid rgba(232, 222, 197, 0.5);
+  max-width: 80vw; text-shadow: none; letter-spacing: 0.06em;
+}
+.kii-stamina { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); width: min(220px, 40vw); height: 3px; background: rgba(20, 17, 14, 0.5); opacity: 0; transition: opacity 0.4s; }
+.kii-stamina.is-on { opacity: 1; }
+.kii-stamina i { display: block; height: 100%; width: 100%; background: var(--washi); transform-origin: left center; }
+.kii-stamina.is-low i { background: var(--shu); }
+
+.kii-toasts { position: absolute; right: 18px; top: 76px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: min(360px, 70vw); }
+.kii-toast {
+  padding: 0.25em 0.9em 0.25em 0.75em; border-left: 3px solid var(--sumi-soft); font-size: var(--fs-s); letter-spacing: 0.04em;
+  animation: kii-toast-in 0.25s ease-out; transition: opacity 0.5s; overflow-wrap: anywhere; box-shadow: 0 3px 12px rgba(0, 0, 0, 0.4);
+}
+.kii-toast.is-good { border-left-color: var(--ai); }
+.kii-toast.is-bad { border-left-color: var(--shu); color: var(--shu); }
+.kii-toast.is-money { border-left-color: var(--kincha); }
+.kii-toast.is-out { opacity: 0; }
+@keyframes kii-toast-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+
+.kii-banner { position: absolute; left: 0; right: 0; top: 19%; text-align: center; color: var(--washi); text-shadow: 0 2px 3px rgba(0, 0, 0, 0.95), 0 0 14px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.9s; padding: 26px 16px; background: radial-gradient(closest-side, rgba(20, 17, 14, 0.46), rgba(20, 17, 14, 0.3) 45%, rgba(20, 17, 14, 0)); }
+.kii-banner.is-on { opacity: 1; }
+.kii-banner-t { font-family: var(--font-fude); font-size: clamp(34px, 6.4vw, 76px); line-height: 1.2; letter-spacing: 0.16em; text-wrap: balance; }
+.kii-banner-s { font-size: var(--fs-m); letter-spacing: 0.22em; margin-top: 0.5em; }
+.kii-banner-s::before, .kii-banner-s::after { content: ""; display: inline-block; width: 2.4em; height: 1px; background: currentColor; vertical-align: middle; margin: 0 0.9em; opacity: 0.8; }
+
+/* ── 読み込み・題字 */
+.kii-loading, .kii-title, .kii-intro { position: absolute; inset: 0; pointer-events: auto; color: var(--washi); }
+.kii-loading { background: #14110e; display: grid; place-items: center; align-content: center; gap: 22px; text-align: center; padding: 24px; }
+.kii-daiji { font-family: var(--font-fude); letter-spacing: 0.2em; line-height: 1.15; }
+.kii-loading .kii-daiji { font-size: clamp(40px, 8vw, 84px); padding-left: 0.2em; }
+.kii-loading-bar { width: min(420px, 70vw); height: 1px; background: rgba(232, 222, 197, 0.25); position: relative; }
+.kii-loading-bar i { position: absolute; left: 0; top: -1px; height: 3px; width: 100%; background: var(--shu); transform-origin: left center; transform: scaleX(0); transition: transform 0.25s; }
+.kii-loading-text { font-size: var(--fs-s); letter-spacing: 0.12em; opacity: 0.8; min-height: 1.75em; }
+
+.kii-title { background: linear-gradient(90deg, rgba(20, 17, 14, 0.9) 0, rgba(20, 17, 14, 0.66) 46%, rgba(20, 17, 14, 0.12) 100%); display: flex; align-items: center; gap: clamp(20px, 5vw, 64px); padding: clamp(20px, 6vh, 64px) clamp(20px, 7vw, 96px); overflow: auto; }
+.kii-title-head { display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 18px; flex: none; }
+.kii-title .kii-daiji { writing-mode: vertical-rl; font-size: clamp(52px, 12vh, 112px); margin: 0; font-weight: 400; }
+.kii-title-sub { writing-mode: vertical-rl; font-size: var(--fs-m); letter-spacing: 0.5em; padding-top: 0.4em; opacity: 0.9; }
+.kii-title-sub::after { content: "記"; display: inline-grid; place-items: center; width: 1.9em; height: 1.9em; margin-top: 1em; background: var(--shu); color: var(--washi); font-family: var(--font-fude); letter-spacing: 0; }
+.kii-title-body { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; max-width: 30em; min-width: 0; }
+.kii-title-lead { margin: 0 0 14px; font-size: var(--fs-m); line-height: 2; opacity: 0.92; }
+.kii-title-btn { background: none; border: 0; border-bottom: 1px solid rgba(232, 222, 197, 0.35); padding: 0.35em 2.4em 0.35em 0.2em; font-size: var(--fs-l); letter-spacing: 0.22em; text-align: left; min-width: 11em; transition: border-color 0.2s, padding-left 0.2s; }
+.kii-title-btn:hover, .kii-title-btn:focus-visible { border-bottom-color: var(--shu); padding-left: 0.7em; }
+.kii-title-btn.is-minor { font-size: var(--fs-m); opacity: 0.85; }
+
+.kii-intro { background: rgba(20, 17, 14, 0.9); display: grid; place-items: center; padding: 24px; overflow: auto; }
+.kii-intro-inner { max-width: 34em; display: flex; flex-direction: column; gap: 1.1em; }
+.kii-intro p { margin: 0; font-size: var(--fs-l); line-height: 2.1; letter-spacing: 0.06em; animation: kii-fade 1.1s ease-out; }
+.kii-intro-row { display: flex; gap: 12px; margin-top: 1em; flex-wrap: wrap; }
+.kii-intro .kii-btn { border-color: rgba(232, 222, 197, 0.5); }
+.kii-intro .kii-btn:hover { background: var(--washi); color: var(--sumi); }
+@keyframes kii-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── 会話 */
+.kii-dlg { position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%); width: min(760px, calc(100vw - 32px)); max-height: 60vh; overflow: auto; pointer-events: auto; padding: 16px 22px 14px; cursor: pointer; border-top: 3px double var(--sumi-soft); border-bottom: 3px double var(--sumi-soft); }
+.kii-dlg-head { display: flex; align-items: baseline; gap: 0.9em; flex-wrap: wrap; margin-bottom: 2px; }
+.kii-dlg-name { font-family: var(--font-fude); font-size: var(--fs-l); letter-spacing: 0.08em; }
+.kii-dlg-role { font-size: var(--fs-s); color: var(--sumi-soft); letter-spacing: 0.1em; }
+.kii-dlg-text { margin: 0; font-size: 17px; line-height: 1.95; min-height: 3.9em; overflow-wrap: anywhere; white-space: pre-wrap; }
+.kii-dlg-opts { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; align-items: stretch; }
+.kii-dlg-opt { text-align: left; background: transparent; border: 0; border-left: 3px solid var(--washi-deep); padding: 0.25em 0.8em; display: flex; gap: 0.7em; align-items: baseline; }
+.kii-dlg-opt:hover, .kii-dlg-opt:focus-visible { border-left-color: var(--shu); background: rgba(179, 55, 42, 0.08); }
+.kii-dlg-opt .n { color: var(--shu); font-variant-numeric: tabular-nums; flex: none; }
+.kii-dlg-next { text-align: right; font-size: var(--fs-s); color: var(--sumi-soft); letter-spacing: 0.1em; margin-top: 4px; }
+
+/* ── 調べ書き（巻物） */
+.kii-veil { position: absolute; inset: 0; background: var(--veil); pointer-events: auto; display: grid; place-items: center; padding: 16px; }
+.kii-scroll { width: min(680px, 100%); max-height: min(86vh, 100%); display: flex; flex-direction: column; }
+.kii-scroll::before, .kii-scroll::after { content: ""; flex: none; height: 12px; margin: 0 -10px; background: linear-gradient(#3a2c1c, #1e1611 55%, #4a3824); border-radius: 6px; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5); }
+.kii-scroll-body { padding: 22px 30px 18px; overflow: auto; }
+.kii-scroll-head { display: flex; align-items: center; gap: 0.8em; margin-bottom: 0.7em; border-bottom: 1px solid var(--washi-deep); padding-bottom: 0.6em; }
+.kii-scroll-title { font-family: var(--font-fude); font-size: var(--fs-xl); line-height: 1.3; margin: 0; font-weight: 400; letter-spacing: 0.08em; text-wrap: balance; overflow-wrap: anywhere; }
+.kii-scroll-sub { font-size: var(--fs-s); color: var(--sumi-soft); letter-spacing: 0.1em; margin: 0 0 0.8em; }
+.kii-scroll-text { margin: 0; font-size: 17px; line-height: 2.05; text-align: justify; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kii-scroll-foot { display: flex; justify-content: flex-end; margin-top: 1.1em; }
+
+/* ── 窓（地図・風土記・品書き） */
+.kii-win { position: absolute; inset: 3vh 3vw; pointer-events: auto; display: flex; flex-direction: column; min-height: 0; }
+.kii-win-head { flex: none; display: flex; align-items: center; gap: 14px; padding: 10px 18px 8px; border-bottom: 3px double var(--sumi-soft); flex-wrap: wrap; }
+.kii-win-title { font-family: var(--font-fude); font-size: var(--fs-xl); line-height: 1.2; margin: 0; font-weight: 400; letter-spacing: 0.14em; }
+.kii-win-note { font-size: var(--fs-s); color: var(--sumi-soft); letter-spacing: 0.06em; }
+.kii-win-close { margin-left: auto; }
+.kii-win-body { flex: 1; min-height: 0; position: relative; }
+.kii-backdrop { position: absolute; inset: 0; background: var(--veil); pointer-events: auto; }
+
+/* 地図 */
+.kii-map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.kii-map-canvas.is-drag { cursor: grabbing; }
+.kii-map-tools { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px; }
+.kii-map-tools .kii-btn { background: var(--washi); min-width: 2.4em; padding: 0.2em 0.6em; }
+.kii-map-tools .kii-btn:hover { background: var(--sumi); }
+.kii-map-legend { position: absolute; left: 12px; top: 10px; font-size: var(--fs-s); background: rgba(232, 222, 197, 0.88); padding: 6px 10px; border: 1px solid var(--washi-deep); display: grid; gap: 1px; }
+.kii-map-legend span { display: flex; align-items: center; gap: 8px; }
+.kii-map-legend i { display: inline-block; width: 26px; height: 0; border-top: 2px solid var(--shu); }
+.kii-map-legend i.kodo { border-top-style: dashed; }
+.kii-map-legend i.trail { border-top: 1.5px dotted var(--sumi-soft); }
+.kii-map-legend i.river { border-top-color: var(--ai); }
+.kii-map-info { position: absolute; right: 12px; top: 10px; width: min(300px, calc(100% - 24px)); max-height: calc(100% - 20px); overflow: auto; padding: 14px 16px; background: var(--washi); border: 1px solid var(--sumi-soft); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3); }
+.kii-map-info h3 { font-family: var(--font-fude); font-size: var(--fs-l); margin: 0; font-weight: 400; letter-spacing: 0.08em; line-height: 1.35; overflow-wrap: anywhere; }
+.kii-map-info p { margin: 0.35em 0; font-size: var(--fs-s); line-height: 1.7; }
+.kii-map-info .kii-btn { width: 100%; margin-top: 0.5em; white-space: normal; line-height: 1.5; padding: 0.45em 0.6em; }
+.kii-dim { color: var(--sumi-soft); }
+
+/* 風土記 */
+.kii-tabs { display: flex; gap: 2px; flex-wrap: wrap; }
+.kii-tab { background: transparent; border: 0; border-bottom: 3px solid transparent; padding: 0.2em 0.9em; letter-spacing: 0.1em; }
+.kii-tab:hover { border-bottom-color: var(--washi-deep); }
+.kii-tab[aria-selected="true"] { border-bottom-color: var(--shu); }
+.kii-codex { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(190px, 0.9fr) minmax(200px, 1fr) minmax(0, 2.3fr); min-height: 0; }
+.kii-codex.two { grid-template-columns: minmax(220px, 1fr) minmax(0, 2.4fr); }
+.kii-codex.one { grid-template-columns: minmax(0, 1fr); }
+.kii-col { min-height: 0; overflow: auto; padding: 12px 14px; border-right: 1px solid var(--washi-deep); }
+.kii-col:last-child { border-right: 0; padding: 16px 26px 28px; }
+.kii-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.kii-item { width: 100%; text-align: left; background: transparent; border: 0; border-left: 3px solid transparent; padding: 0.35em 0.6em; display: grid; gap: 0; line-height: 1.5; }
+.kii-item:hover { background: rgba(90, 81, 70, 0.08); }
+.kii-item[aria-current="true"] { border-left-color: var(--shu); background: rgba(179, 55, 42, 0.07); }
+.kii-item .t { font-size: var(--fs-m); overflow-wrap: anywhere; }
+.kii-item .s { font-size: 12px; color: var(--sumi-soft); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kii-item.is-unknown .t { color: var(--sumi-soft); letter-spacing: 0.2em; }
+.kii-meter { display: block; height: 2px; background: var(--washi-deep); margin-top: 4px; }
+.kii-meter i { display: block; height: 100%; background: var(--ai); }
+.kii-read { max-width: 38em; }
+.kii-read h3 { font-family: var(--font-fude); font-size: var(--fs-xl); font-weight: 400; margin: 0; letter-spacing: 0.1em; line-height: 1.3; text-wrap: balance; overflow-wrap: anywhere; }
+.kii-read .kana { font-size: var(--fs-s); color: var(--sumi-soft); letter-spacing: 0.3em; }
+.kii-read .tag { margin: 0.5em 0 0.2em; font-size: var(--fs-l); color: var(--ai); line-height: 1.5; }
+.kii-read .meta { font-size: var(--fs-s); color: var(--sumi-soft); margin: 0 0 0.8em; font-variant-numeric: tabular-nums; }
+.kii-read p { margin: 0 0 0.9em; line-height: 2; text-align: justify; overflow-wrap: anywhere; }
+.kii-read h4 { font-size: var(--fs-m); font-weight: 600; margin: 1.5em 0 0.4em; padding-top: 0.9em; border-top: 1px solid var(--washi-deep); display: flex; align-items: center; gap: 0.6em; letter-spacing: 0.06em; }
+.kii-read h4.is-hidden { color: var(--sumi-soft); font-weight: 400; letter-spacing: 0.25em; }
+.kii-read h4.is-hidden .kii-seal { background: var(--sumi-soft); }
+.kii-read .why-label { font-size: var(--fs-s); color: var(--shu); letter-spacing: 0.2em; margin: 1em 0 0.2em; }
+.kii-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0.4em 0 0; padding: 0; list-style: none; }
+.kii-chips li { font-size: var(--fs-s); border: 1px solid var(--kincha); color: var(--kincha); padding: 0 0.7em; line-height: 1.8; }
+.kii-steps { list-style: none; margin: 0.4em 0 0.8em; padding: 0; display: grid; gap: 4px; }
+.kii-steps li { display: flex; gap: 0.6em; align-items: baseline; }
+.kii-steps li::before { content: "□"; color: var(--sumi-soft); flex: none; }
+.kii-steps li.is-done { color: var(--sumi-soft); }
+.kii-steps li.is-done::before { content: "■"; color: var(--shu); }
+.kii-steps li.is-now { font-weight: 600; }
+.kii-notes { margin: 0.2em 0 0; padding-left: 1.3em; display: grid; gap: 4px; }
+.kii-stamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 22px 14px; padding: 6px 0 20px; }
+.kii-stamp { display: grid; justify-items: center; gap: 6px; }
+.kii-stamp-ring { width: 108px; height: 108px; border-radius: 50%; border: 3px solid var(--shu); box-shadow: inset 0 0 0 3px var(--washi), inset 0 0 0 4px var(--shu); color: var(--shu); display: grid; place-items: center; opacity: 0.88; overflow: hidden; }
+.kii-stamp-ring span { writing-mode: vertical-rl; font-family: var(--font-fude); font-size: 20px; line-height: 1.15; letter-spacing: 0.06em; max-height: 86px; text-align: center; }
+.kii-stamp-ring.is-long span { font-size: 15px; }
+.kii-stamp small { font-size: 12px; color: var(--sumi-soft); text-align: center; line-height: 1.4; }
+
+/* 事件帳 */
+.kii-case-group { font-size: var(--fs-s); letter-spacing: 0.16em; color: var(--shu); margin: 0.9em 0 0.2em; }
+.kii-case-group:first-child { margin-top: 0; }
+.kii-item.is-done .t { color: var(--sumi-soft); }
+.kii-case-goal { display: flex; gap: 14px; align-items: center; justify-content: space-between; padding: 0.6em 0.9em; border-top: 1px solid var(--shu); border-bottom: 1px solid var(--shu); }
+.kii-case-goal .kii-btn { flex: none; }
+.kii-case-rumor { color: var(--ai); }
+.kii-ded { padding: 0.7em 0 0.8em; border-bottom: 1px solid var(--washi-deep); }
+.kii-ded .q { margin: 0 0 0.3em; font-weight: 600; line-height: 1.7; }
+.kii-ded.is-lock .q { color: var(--sumi-soft); font-weight: 400; }
+.kii-ded .a { margin: 0 0 0.2em; color: var(--shu); }
+.kii-ded .why { margin: 0; }
+.kii-ded-opt { display: block; width: 100%; text-align: left; background: transparent; border: 1px solid var(--washi-deep); border-radius: 2px; padding: 0.45em 0.8em; margin-top: 6px; line-height: 1.6; }
+.kii-ded-opt:hover:not(:disabled) { border-color: var(--shu); background: rgba(179, 55, 42, 0.07); }
+.kii-ded-opt.is-miss { text-decoration: line-through; color: var(--sumi-soft); cursor: default; }
+.kii-fold { border-bottom: 1px solid var(--washi-deep); padding: 0.35em 0; }
+.kii-fold summary { cursor: pointer; }
+.kii-fold p { margin: 0.4em 0 0.5em; }
+.kii-testi { padding: 0.45em 0; border-bottom: 1px solid var(--washi-deep); }
+.kii-testi p { margin: 0.15em 0 0; line-height: 1.8; }
+.kii-testi .kii-think { color: var(--ai); }
+#ui .kii-btn.is-on, #ui .kii-btn[aria-pressed="true"] { color: var(--washi); }
+
+/* 品書き（メニュー） */
+.kii-menu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(600px, calc(100vw - 24px)); max-height: calc(100% - 24px); overflow: auto; pointer-events: auto; padding: 20px 28px 22px; }
+.kii-menu h2 { font-family: var(--font-fude); font-size: var(--fs-xl); font-weight: 400; margin: 0 0 0.5em; letter-spacing: 0.3em; border-bottom: 3px double var(--sumi-soft); padding-bottom: 0.3em; }
+.kii-menu-main { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 0.7em; }
+.kii-row { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 10px; align-items: center; padding: 0.42em 0; border-top: 1px solid var(--washi-deep); }
+.kii-row > label, .kii-row > .lab { font-size: var(--fs-s); letter-spacing: 0.12em; color: var(--sumi-soft); }
+.kii-seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.kii-seg .kii-btn { padding: 0.15em 0.75em; min-height: 2em; font-size: var(--fs-s); }
+.kii-menu input[type="range"] { width: 100%; accent-color: var(--shu); }
+.kii-menu input[type="checkbox"] { width: 1.1em; height: 1.1em; accent-color: var(--shu); }
+.kii-keys { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 16px; margin: 0.5em 0 0; font-size: var(--fs-s); align-items: baseline; }
+.kii-keys dt { white-space: nowrap; }
+.kii-keys dd { margin: 0; }
+.kii-sheet { width: min(640px, 100%); max-height: min(86vh, 100%); overflow: auto; padding: 22px 30px; }
+.kii-sheet h2 { font-family: var(--font-fude); font-size: var(--fs-xl); font-weight: 400; margin: 0 0 0.6em; letter-spacing: 0.2em; }
+.kii-sheet li { margin-bottom: 0.6em; line-height: 1.9; }
+.kii-sheet ol { padding-left: 1.4em; margin: 0 0 1em; }
+
+@media (max-width: 900px) {
+  :root { --fs-xl: 23px; --fs-l: 17px; }
+  .kii-win { inset: 8px; }
+  .kii-codex, .kii-codex.two { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; overflow: auto; }
+  .kii-codex .kii-col { overflow: visible; border-right: 0; border-bottom: 1px solid var(--washi-deep); padding: 10px 12px; }
+  .kii-codex .kii-col:not(:last-child) .kii-list { grid-auto-flow: column; grid-auto-columns: minmax(150px, 46%); overflow-x: auto; padding-bottom: 6px; }
+  .kii-col:last-child { padding: 14px 16px 24px; }
+  .kii-title { flex-direction: column; align-items: flex-start; justify-content: center; background: rgba(20, 17, 14, 0.8); }
+  .kii-title .kii-daiji { writing-mode: horizontal-tb; font-size: clamp(38px, 11vw, 64px); }
+  .kii-title-sub { writing-mode: horizontal-tb; letter-spacing: 0.3em; padding: 0; }
+  .kii-title-sub::after { margin: 0 0 0 0.8em; }
+  .kii-title-head { flex-direction: column; gap: 6px; }
+  .kii-loc { max-width: 42vw; }
+  .kii-compass { top: auto; bottom: 10px; width: 80vw; }
+  .kii-stamina { bottom: 66px; }
+  .kii-prompt { bottom: 84px; }
+  .kii-banner { top: 32%; }
+  .kii-map-info { top: auto; bottom: 56px; right: 8px; max-height: 46%; }
+  .kii-map-legend { display: none; }
+  .kii-scroll-body { padding: 16px 18px; }
+  .kii-menu { padding: 16px 16px 18px; }
+  .kii-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui *, #ui *::before, #ui *::after { animation: none !important; transition: none !important; }
+}
+
+/* ── 品書きの中の見出し・時刻・割り当て */
+.kii-backdrop.is-clear { background: linear-gradient(90deg, rgba(20, 17, 14, 0.5), rgba(20, 17, 14, 0.12) 60%, rgba(20, 17, 14, 0)); }
+.kii-menu h3, .kii-keyswin h3 { font-size: var(--fs-s); font-weight: 600; letter-spacing: 0.24em; color: var(--shu); margin: 1.1em 0 0.2em; }
+.kii-time { display: grid; gap: 4px; }
+.kii-now { font-variant-numeric: tabular-nums; }
+.kii-win.is-keys { inset: 3vh auto 3vh 50%; transform: translateX(-50%); width: min(760px, 94vw); }
+.kii-keyswin { position: absolute; inset: 0; overflow: auto; padding: 12px 24px 28px; overscroll-behavior: contain; }
+.kii-keyswin p { margin: 0 0 0.6em; line-height: 1.7; }
+.kii-keyswin .kii-menu-main { margin-top: 1em; }
+.kii-bind { display: grid; grid-template-columns: minmax(0, 1fr) 10em 10em; gap: 8px; align-items: center; padding: 3px 0; border-top: 1px solid var(--washi-deep); }
+.kii-bind.is-head { border-top: 0; font-size: var(--fs-s); color: var(--sumi-soft); }
+.kii-bind-b { width: 100%; padding: 0.1em 0.3em; min-height: 2.1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ui .kii-bind-b.is-wait { background: var(--shu); border-color: var(--shu); color: var(--washi); }
+.kii-fixed { font-size: var(--fs-s); text-align: center; }
+.kii-keyswin .kii-row { grid-template-columns: 15em minmax(0, 1fr); }
+.kii-keyswin input[type="range"] { width: 100%; accent-color: var(--shu); }
+.kii-keyswin input[type="checkbox"] { width: 1.3em; height: 1.3em; accent-color: var(--shu); margin: 0; }
+#ui.is-pad :focus { outline: 3px solid var(--shu); outline-offset: 2px; }
+#ui.is-pad .kii-title :focus, #ui.is-pad .kii-intro :focus { outline-color: var(--washi); }
+#ui.is-pad .kii-map-canvas:focus { outline: 0; }
+@media (min-width: 1000px) { .kii-menu { left: 28px; transform: translate(0, -50%); } }
+
+/* ── 指で操る札 */
+.kii-touch { position: absolute; inset: 0; --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
+.kii-stick { position: absolute; left: calc(92px + var(--sl)); top: calc(100% - 104px - var(--sb)); width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 50%; border: 1.5px solid rgba(232, 222, 197, 0.45); background: radial-gradient(closest-side, rgba(20, 17, 14, 0.16), rgba(20, 17, 14, 0.34)); opacity: 0.6; }
+.kii-stick.is-on { opacity: 1; border-color: rgba(232, 222, 197, 0.85); }
+.kii-stick.is-far { border-color: var(--shu); }
+.kii-stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(232, 222, 197, 0.72); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); }
+#ui .kii-tb { pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; min-width: 48px; height: 48px; padding: 0 6px; border: 1px solid rgba(232, 222, 197, 0.6); border-radius: 50%; background: rgba(20, 17, 14, 0.5); color: var(--washi); font-size: 14px; line-height: 1; letter-spacing: 0.04em; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+#ui .kii-tb.is-down, #ui .kii-tb[aria-pressed="true"] { background: var(--shu); border-color: var(--washi); }
+.kii-tpad { position: absolute; right: calc(12px + var(--sr)); bottom: calc(14px + var(--sb)); width: 212px; height: 214px; }
+#ui .kii-tpad .kii-tb { position: absolute; width: 52px; height: 52px; }
+#ui .kii-tpad .is-main { width: 68px; height: 68px; font-size: 16px; }
+#ui .kii-tpad .a1 { right: 0; bottom: 66px; background: rgba(43, 74, 99, 0.72); }
+#ui .kii-tpad .a2 { right: 62px; bottom: 0; }
+#ui .kii-tpad .a3 { right: 0; bottom: 4px; }
+#ui .kii-tpad .a4 { right: 138px; bottom: 4px; }
+#ui .kii-tpad .a5 { right: 78px; bottom: 82px; }
+#ui .kii-tpad .a6 { right: 138px; bottom: 66px; }
+#ui .kii-tpad .a7 { right: 8px; bottom: 144px; }
+.kii-ttop { position: absolute; right: calc(12px + var(--sr)); top: calc(62px + var(--st)); display: flex; gap: 6px; }
+#ui .kii-ttop .kii-tb { border-radius: 3px; height: 44px; min-width: 52px; font-size: 13px; }
+#ui.is-touch .kii-prompt { width: max-content; pointer-events: auto; touch-action: none; min-height: 46px; cursor: pointer; }
+#ui.is-touch .kii-hud { inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+#ui.is-touch .kii-hud::before { top: calc(0px - env(safe-area-inset-top, 0px)); left: -60px; right: -60px; }
+#ui.is-touch .kii-toasts { top: calc(116px + env(safe-area-inset-top, 0px)); right: auto; left: calc(12px + env(safe-area-inset-left, 0px)); align-items: flex-start; max-width: min(300px, 62vw); }
+#ui.is-touch .kii-compass { top: 8px; bottom: auto; }
+#ui.is-touch .kii-loc-name { font-size: 20px; }
+#ui.is-touch .kii-win { inset: calc(6px + env(safe-area-inset-top, 0px)) calc(6px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(6px + env(safe-area-inset-left, 0px)); transform: none; width: auto; }
+#ui.is-touch .kii-win button:not(.kii-item), #ui.is-touch .kii-menu button, #ui.is-touch .kii-dlg-opt, #ui.is-touch .kii-scroll-foot button, #ui.is-touch .kii-intro button, #ui.is-touch .kii-title-btn, #ui.is-touch summary { min-height: 44px; touch-action: manipulation; }
+#ui.is-touch .kii-item { min-height: 44px; align-content: center; }
+#ui.is-touch .kii-seg .kii-btn, #ui.is-touch .kii-map-tools .kii-btn { min-width: 44px; }
+#ui.is-touch input[type="range"] { height: 44px; margin: 0; touch-action: pan-y; }
+#ui.is-touch input[type="checkbox"] { width: 28px; height: 28px; margin: 8px 0; }
+#ui.is-touch .kii-win-head { padding: 6px 10px; gap: 6px 10px; }
+#ui.is-touch .kii-dlg { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); max-height: 76%; }
+#ui.is-touch .kii-dlg-opt { align-items: center; }
+#ui.is-touch .kii-col, #ui.is-touch .kii-codex, #ui.is-touch .kii-menu, #ui.is-touch .kii-sheet, #ui.is-touch .kii-scroll-body, #ui.is-touch .kii-dlg, #ui.is-touch .kii-keyswin { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+#ui.is-touch .kii-veil, #ui.is-touch .kii-title, #ui.is-touch .kii-intro { padding: calc(14px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px)); }
+@media (orientation: landscape) {
+  #ui.is-touch .kii-prompt { bottom: 16px; max-width: calc(100vw - 440px); }
+  #ui.is-touch .kii-stamina { bottom: 74px; width: 160px; }
+  #ui.is-touch .kii-compass { width: 40vw; }
+  #ui.is-touch .kii-loc { max-width: 27vw; }
+  #ui.is-touch .kii-title { flex-direction: row; align-items: center; }
+  #ui.is-touch .kii-title .kii-daiji { font-size: 40px; }
+  #ui.is-touch .kii-title-body { gap: 2px; }
+  #ui.is-touch .kii-title-lead { margin: 0 0 4px; line-height: 1.6; font-size: 13px; }
+}
+@media (orientation: portrait) {
+  #ui.is-touch .kii-compass { width: calc(100vw - 20px); }
+  #ui.is-touch .kii-loc { top: 58px; left: 12px; max-width: 60vw; }
+  #ui.is-touch .kii-purse { top: 60px; right: 12px; }
+  #ui.is-touch .kii-ttop { top: calc(164px + var(--st)); }
+  #ui.is-touch .kii-toasts { top: calc(218px + env(safe-area-inset-top, 0px)); }
+  #ui.is-touch .kii-prompt { bottom: 252px; max-width: calc(100vw - 24px); }
+  #ui.is-touch .kii-stamina { bottom: 240px; }
+}
+@media (max-width: 900px) {
+  .kii-win.is-keys { inset: 8px; transform: none; width: auto; }
+  .kii-keyswin { padding: 10px 12px 24px; }
+  .kii-bind { grid-template-columns: minmax(0, 1fr) 84px 84px; gap: 6px; }
+  .kii-bind-b { font-size: var(--fs-s); }
+  .kii-bind.is-head { font-size: 11px; letter-spacing: 0; white-space: nowrap; }
+  .kii-keyswin .kii-row { grid-template-columns: minmax(0, 1fr); }
+}

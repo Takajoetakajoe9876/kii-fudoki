@@ -1,0 +1,10 @@
+紀伊風土記　素材の出どころ
+
+地形　　AWS Terrain Tiles（公開の標高データ）をもとに加工
+人の体　MakeHuman 系の CC0 素材（npm: ara3d-data）をもとに加工。衣・髪・笠は自作
+質感　　CC0 の素材（npm: aframe-enviropacks）をもとに加工
+木・草・空・壁・屋根・地面　Poly Haven の実写計測素材（CC0）をもとに加工
+描画　　three.js r170（MIT License）
+書体　　Shippori Mincho、Yuji Syuku（SIL Open Font License、Google Fonts）
+
+史実の地名・街道・社寺をもとにした創作です。登場する人物と事件は架空です。

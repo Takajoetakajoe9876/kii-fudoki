@@ -329,12 +329,12 @@ export class Vegetation {
         const f = HF.forestAt(x, z);
         if (f > 0.45) { if (cf < 3000 && r2 < 0.55) { const s = 0.7 + r1 * 0.7; this._p.set(x, h - 0.03, z); this._q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, rot); this._s.set(s * 1.3, s * 0.8, s * 1.3); this._m.compose(this._p, this._q, this._s); this.fern.setMatrixAt(cf, this._m); this.fern.instanceColor.setXYZ(cf, 0.36, 0.44, 0.28); cf++; } continue; }
         // 草は一株ずつ違う丈で、地面の色になじませる
-        const nr = Math.hypot(x - px, z - pz) < 24, n = town ? (nr ? 6 : 3) : f > 0.2 ? 5 : nr ? 17 : 8, gx1 = HF.sample(x + 1, z) - h, gz1 = HF.sample(x, z + 1) - h;
+        const nr = Math.hypot(x - px, z - pz) < 24, n = town ? (nr ? 6 : 3) : f > 0.2 ? 5 : nr ? 7 : 8, gx1 = HF.sample(x + 1, z) - h, gz1 = HF.sample(x, z + 1) - h; if (gx1 * gx1 + gz1 * gz1 > 0.5) continue; // 崖には生えない
         for (let q = 0; q < n * this.grassK && cg < 24000; q++) {
           const u1 = HF.hash2(gx * 13 + q * 31, gz * 17 + 7), u2 = HF.hash2(gx * 19 + 3, gz * 23 + q * 37), ox = u1 * 2.2 - 1.1, oz = u2 * 2.2 - 1.1; const sc = 0.55 + ((u1 * 7.3) % 1) * 0.6, tall = (0.28 + Math.pow((u2 * 5.7) % 1, 3) * 0.55) * (farmed ? 0.7 : 1);
           if (town && solidAt(x + ox, h + 0.6, z + oz)) continue;
           this._p.set(x + ox, h + gx1 * ox + gz1 * oz - 0.04, z + oz); this._q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, u1 * 40); this._s.set(sc, tall, sc); this._m.compose(this._p, this._q, this._s); this.grass.setMatrixAt(cg, this._m);
-          const v = 0.34 + u2 * 0.2, dry = (u1 * 11.1) % 1 > 0.7 ? 1.35 : 1; this.grass.instanceColor.setXYZ(cg, gcol[0] * v * dry, gcol[1] * v, gcol[2] * v * 0.8); cg++;
+          const v = 0.27 + u2 * 0.16, dry = (u1 * 11.1) % 1 > 0.7 ? 1.35 : 1; this.grass.instanceColor.setXYZ(cg, gcol[0] * v * dry, gcol[1] * v, gcol[2] * v * 0.8); cg++;
         }
       }
     }

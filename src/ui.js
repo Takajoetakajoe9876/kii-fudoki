@@ -24,7 +24,7 @@ const SEASON_NAMES = ['暦どおり', '春', '夏', '秋', '冬'];
 const HOURS = [['朝', 6.5], ['昼', 12], ['夕', 17.3], ['夜', 21]];
 const WEATHER = [['auto', 'おまかせ'], ['clear', '晴れ'], ['thin', '薄曇り'], ['cloudy', '曇り'], ['drizzle', '小雨'], ['heavy', '大雨'], ['fog', '霧'], ['snow', '雪']];
 const CLOCK = [[0, '止める'], [0.35, 'ゆっくり'], [1, 'ふつう'], [4, '速い']];
-const QUALITY = [['high', '高'], ['medium', '中'], ['low', '低']];
+const QUALITY = [['ultra', '最高'], ['high', '高'], ['medium', '中'], ['low', '低']];
 
 // ───────── 小道具
 const h = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const k of kids) if (k != null && k !== false) e.append(k); return e; };

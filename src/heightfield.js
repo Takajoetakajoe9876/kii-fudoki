@@ -126,7 +126,7 @@ function nearest(S, x, z) {
 }
 
 // ── 総合。結果は S に入る（使い回すので、すぐ読み取ること）
-export const S = { h: 0, gravel: 0, farm: 0, town: 0, road: 0, roadD: 1e9, roadId: -1, riverD: 1e9, riverW: 0, water: -1e9, riverId: -1, paddy: 0 };
+export const S = { h: 0, gravel: 0, farm: 0, town: 0, road: 0, roadD: 1e9, roadId: -1, riverD: 1e9, riverW: 0, water: -1e9, riverId: -1, paddy: 0, roadHw: 0 };
 export function sample(x, z, noRoad = false) {
   let h = baseH(x, z);
   S.gravel = 0; S.farm = 0; S.town = 0; S.road = 0; S.roadD = 1e9; S.roadId = -1; S.riverD = 1e9; S.riverW = 0; S.water = -1e9; S.riverId = -1; S.paddy = 0;
@@ -185,7 +185,7 @@ export function sample(x, z, noRoad = false) {
     const dn = nearest(roadSegs, x, z);
     if (dn.i >= 0) {
       const i = dn.i; const hw = roadSegs.wa[i] * 0.5 + 0.7; const d = dn.d;
-      S.roadD = d; S.roadId = roadSegs.id[i];
+      S.roadD = d; S.roadHw = hw; S.roadId = roadSegs.id[i];
       if (d < hw + 4 && !(S.riverD < S.riverW * 0.5 + 0.5)) {
         const ry = roadSegs.ya[i] + (roadSegs.yb[i] - roadSegs.ya[i]) * dn.t;
         const w = 1 - smooth(hw, hw + 4, d);

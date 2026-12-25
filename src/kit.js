@@ -55,7 +55,7 @@ function room(m) {
       .replace('#include <map_fragment>', `
   { vec3 D = normalize( vRd ), n = normalize( vec3( vWn.x, 0.0, vWn.z ) + vec3( 1e-5, 0.0, 0.0 ) ); if ( dot( D, n ) < 0.0 ) n = -n;
     vec2 q = vMapUv; float W = max( vRoom.x, 0.5 ), H = max( vRoom.y, 0.5 ); vec3 p = vec3( q.x * W, q.y * H, 0.0 ), d = vec3( dot( D.xz, vRoom.zw ), D.y, max( dot( D, n ), 0.02 ) );
-    float R = 0.7, B = 4.3, C = 2.55, F = 0.45, Fz = 1.25; float t = B / d.z; int k = 0; float tx = ( ( d.x > 0.0 ? W + R : -R ) - p.x ) / ( abs( d.x ) < 1e-4 ? 1e-4 : d.x ); if ( tx < t ) { t = tx; k = 1; }
+    float R = 0.7, B = 4.3, C = 2.55, F = 0.45, Fz = 1.25; float t = B / d.z; int k = 0; float tx = ( ( d.x > 0.0 ? W + R : -R ) - p.x ) / ( abs( d.x ) < 1e-4 ? ( d.x > 0.0 ? 1e-4 : -1e-4 ) : d.x ); if ( tx < t ) { t = tx; k = 1; }
     if ( d.y > 1e-4 ) { float ty = ( C - p.y ) / d.y; if ( ty < t ) { t = ty; k = 2; } }
     if ( p.y > F ) { if ( d.y < -1e-4 ) { float t1 = ( F - p.y ) / d.y; if ( t1 * d.z > Fz ) { if ( t1 < t ) { t = t1; k = 3; } } else { float t2 = Fz / d.z, t0 = -p.y / d.y; if ( t0 < t2 ) { if ( t0 < t ) { t = t0; k = 4; } } else if ( t2 < t ) { t = t2; k = 5; } } } }
     else { float t2 = Fz / d.z; if ( d.y < -1e-4 && -p.y / d.y < t2 ) { t2 = -p.y / d.y; if ( t2 < t ) { t = t2; k = 4; } } else if ( t2 < t ) { t = t2; k = 5; } }
@@ -68,7 +68,8 @@ function room(m) {
     else c = textureGrad( tRw, h.xy * 0.38, vec2( 0.004, 0.0 ), vec2( 0.0, 0.004 ) ).rgb * 0.9;
     float ex = min( h.x + R, W + R - h.x ); g = ( 0.10 + 0.90 * exp( -h.z * 0.62 ) ) * ( 0.45 + 0.55 * smoothstep( 0.0, 0.5, ex ) ) * mix( 1.0, 0.55, smoothstep( 1.4, 2.5, h.y ) );
     vec3 lp = vec3( W * 0.35, 1.35, 2.7 ); roomL = 1.0 / ( 1.0 + dot( h - lp, h - lp ) * 0.75 ); roomC = c; diffuseColor.rgb = c * g * 0.9; }`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = roomC * vec3( 1.0, 0.55, 0.24 ) * roomL * 5.0;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = roomC * vec3( 1.0, 0.55, 0.24 ) * roomL * 5.0;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.15; reflectedLight.directDiffuse *= 0.35;');
   });
 }
 

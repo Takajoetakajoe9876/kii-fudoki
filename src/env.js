@@ -160,7 +160,7 @@ void main() {
     this.mistTop += (Math.max(2, lowest) + 9 - this.mistTop) * Math.min(1, dt * 0.25);
     U.uMist.value.set(0.009 * dawn * w.mist + w.rain * 0.002, this.mistTop, 0.11, 0);
     U.uSunDirF.value.copy(night ? this.moonDir : this.sunDir); U.uSunColF.value.copy(this.sunCol).multiplyScalar(night ? 0.12 : Math.min(1, sunI / 2.2));
-    U.uWet.value += ((w.rain > 0.1 ? 1 : 0) - U.uWet.value) * Math.min(1, dt * 0.04);
+    U.uWet.value += ((w.rain > 0.1 ? 1 : 0) - U.uWet.value) * Math.min(1, dt * (w.rain > 0.1 ? 0.06 : 0.006)); // 雨のあと、しばらく水たまりが残る
     U.uNight.value = THREE.MathUtils.clamp(-e * 6 + 0.1, 0, 1); this.nightLevel = U.uNight.value;
     const su = this.skyU; su.uCloud.value = w.cloud; su.uNight.value = U.uNight.value; su.uDay.value = this.dayLevel; su.uFlash.value = this.lightning;
     this.sky.position.copy(cam.position);

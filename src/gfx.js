@@ -16,6 +16,15 @@ export const U = {
 
 // three.js 標準の霧を「遠景のかすみ + 谷にたまる霧 + 太陽側の色づき」に差し替える
 export function installFog() {
+  // 影を落とす物からの距離に応じて縁がぼける（太陽の見かけの大きさ）
+  { const S = THREE.ShaderChunk.shadowmap_pars_fragment, k = S.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), e = S.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', k);
+    if (k > 0 && e > 0) THREE.ShaderChunk.shadowmap_pars_fragment = S.slice(0, k) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
+      float tx = 1.0 / shadowMapSize.x, wW = shadowMapSize.x > 3000.0 ? 160.0 : shadowMapSize.x > 1500.0 ? 115.0 : 95.0; float rn = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2832; float bs = 0.0, bn = 0.0, sr = 0.55 / wW;
+      for ( int i = 0; i < 6; i ++ ) { float a = rn + float( i ) * 2.39996, q = sqrt( ( float( i ) + 0.5 ) / 6.0 ); float d = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * q * sr ) ); if ( d < shadowCoord.z - 0.0002 ) { bs += d; bn += 1.0; } }
+      if ( bn > 5.5 ) shadow = 0.0; else if ( bn > 0.0 ) { float dist = max( shadowCoord.z - bs / bn, 0.0 ) * 690.0; float pr = clamp( dist * 0.020 / wW, tx * 0.9, 0.36 / wW ); shadow = 0.0;
+        for ( int i = 0; i < SHN; i ++ ) { float a = rn + float( i ) * 2.39996, q = sqrt( ( float( i ) + 0.5 ) / float( SHN ) ); vec2 u = shadowCoord.xy + vec2( cos( a ), sin( a ) ) * q * pr; vec2 st = u * shadowMapSize - 0.5, f = fract( st ); vec2 b = ( floor( st ) + 0.5 ) * tx; shadow += mix( texture2DCompare( shadowMap, b + vec2( step( 0.5, f.x ), step( 0.5, f.y ) ) * tx, shadowCoord.z ), texture2DCompare( shadowMap, u, shadowCoord.z ), 0.5 ); } shadow /= float( SHN ); }
+      { vec2 eg = abs( shadowCoord.xy - 0.5 ); shadow = mix( shadow, 1.0, smoothstep( 0.44, 0.495, max( eg.x, eg.y ) ) ); }
+`.replaceAll('SHN', SMALL ? '18' : '26') + S.slice(e); }
   THREE.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
   varying float vFogDepth; varying vec3 vFogWorld;
 #endif`;

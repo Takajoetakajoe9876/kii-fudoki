@@ -64,7 +64,7 @@ vec3 kT( sampler2D s, vec2 p, float k ) { return mix( texture2D( s, p ).rgb, tex
   grass *= gSeason;
   float sideX = smoothstep( 0.35, 0.65, abs( wn.x ) / ( abs( wn.x ) + abs( wn.z ) + 1e-4 ) ); vec2 ruX = vWPos.zy * 0.17, ruZ = vWPos.xy * 0.17;
   vec3 rock = mix( vec3( 0.19, 0.175, 0.14 ), mix( texture2D( tRock, ruZ ).rgb, texture2D( tRock, ruX ).rgb, sideX ), nearK ) * mix( vec3( 1.0 ), texture2D( tRock, vWPos.xy * 0.021 ).rgb * 5.0, 0.35 ) * ( 0.85 + 0.3 * nzA.g );
-  rock = mix( vec3( dot( rock, vec3( 0.3, 0.59, 0.11 ) ) ), rock, 0.5 ) * vec3( 1.05, 1.0, 0.90 );
+  rock = mix( vec3( dot( rock, vec3( 0.3, 0.59, 0.11 ) ) ), rock, 0.5 ) * vec3( 0.80, 0.765, 0.69 );
   vec3 soil = mix( vec3( 0.20, 0.13, 0.068 ), kT( tSoil, tuv * 0.38, brk * 0.6 ), nearK );
   vec3 floorC = mix( vec3( 0.108, 0.066, 0.026 ), kT( tForest, tuv * 0.30, brk * 0.6 ), nearK );
   vec3 gravel = mix( vec3( 0.21, 0.205, 0.19 ), kT( tGravel, tuv * 0.52, brk * 0.5 ), nearK ) * 1.35;

@@ -36,18 +36,39 @@ export function freshState() {
 }
 export const state = freshState();
 
-export function save() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); return true; } catch (e) { return false; }
+// ── 旅の記録。手で残す札が三つ（1〜3）と、歩くあいだ自動で書く控え（0）。控えは札を上書きしない。
+// 音・画質・操作の好みはどの旅でも共通なので、別に置く
+export const SLOTS = 3;
+const SET_KEY = 'kii-fudoki-settings-v1', keyOf = (n) => (n ? `kii-fudoki-slot-${n}` : SAVE_KEY);
+const JOURNEY = ['season', 'weather', 'clock'];      // 好みではなく、旅の側に付く設定
+const read = (k) => { try { const s = JSON.parse(localStorage.getItem(k) || 'null'); return s && typeof s === 'object' ? s : null; } catch (e) { return null; } };
+const readSlot = (n) => { const s = read(keyOf(n)); return s && s.v === 1 ? s : null; };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+export const saveSettings = () => write(SET_KEY, state.settings);
+// meta は一覧に出す見出し { at, place, date, clock, shot }
+export function save(meta, n = 0) { state.meta = { at: Date.now(), ...(meta || {}) }; saveSettings(); return write(keyOf(n), state); }
+export function erase(n) { try { localStorage.removeItem(keyOf(n)); return true; } catch (e) { return false; } }
+export function copy(a, b) { const s = readSlot(a); return !!s && write(keyOf(b), s); }
+export function slotInfo(n) {
+  const s = readSlot(n); if (!s) return null; const m = s.meta || {}, len = (o) => Object.keys(o || {}).length;
+  return { n, at: m.at || 0, place: m.place || '', date: m.date || '', clock: m.clock || '', shot: typeof m.shot === 'string' && m.shot.startsWith('data:image/') ? m.shot : '', money: s.money | 0, discovered: len(s.discovered), surveyed: len(s.surveyed), solved: Object.values(s.cases || {}).filter((c) => c && c.end).length };
 }
-export function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
-export function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (!s || s.v !== 1) return false;
-    const f = freshState();
-    Object.assign(state, f, s); const old = s.settings || {}; state.settings = Object.assign(f.settings, old); if (!old.qv && small()) state.settings.quality = 'medium'; state.settings.qv = 2; for (const k of ['keys', 'pad']) if (!state.settings[k] || typeof state.settings[k] !== 'object') state.settings[k] = {};
-    state.inv = Object.assign(f.inv, s.inv || {});
-    return true;
-  } catch (e) { return false; }
+// いちばん新しい記録の番号（無ければ -1）
+export function newest() { let b = -1, t = -1; for (let n = 0; n <= SLOTS; n++) { const i = slotInfo(n); if (i && i.at > t) { t = i.at; b = n; } } return b; }
+export const hasSave = () => newest() >= 0;
+// 札に残していない進みがあるか（新しく始めると消える）
+export function unsaved() { const a = slotInfo(0); if (!a) return false; for (let n = 1; n <= SLOTS; n++) { const i = slotInfo(n); if (i && a.at - i.at < 120000) return false; } return true; }
+export function loadSettings() {
+  const old = read(SET_KEY) || (readSlot(0) || {}).settings || {}, f = freshState().settings; state.settings = Object.assign(f, old);
+  if (!old.qv && small()) state.settings.quality = 'medium'; state.settings.qv = 2; for (const k of ['keys', 'pad']) if (!state.settings[k] || typeof state.settings[k] !== 'object') state.settings[k] = {};
+  // 札が無かったころの記録は、一の札へも写しておく
+  const a = readSlot(0); if (a && !a.meta && ![1, 2, 3].some((n) => read(keyOf(n)))) write(keyOf(1), a);
+}
+export function load(n = newest()) {
+  const s = n >= 0 && readSlot(n); if (!s) return false;
+  const f = freshState(), mine = state.settings; for (const k of Object.keys(state)) delete state[k]; Object.assign(state, f, s);
+  state.settings = { ...f.settings, ...mine }; for (const k of JOURNEY) if (s.settings && s.settings[k] !== undefined) state.settings[k] = s.settings[k];
+  state.inv = Object.assign(f.inv, s.inv || {}); return true;
 }
 // 初めからやり直す。音・画質・操作の好みは残し、季節・天気・時の進みは旅のはじめに戻す
 export function reset() { const f = freshState(); f.settings = { ...f.settings, ...state.settings, season: -1, weather: 'auto', clock: 1 }; for (const k of Object.keys(state)) delete state[k]; Object.assign(state, f); }

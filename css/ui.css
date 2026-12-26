@@ -370,3 +370,24 @@
   .kii-bind.is-head { font-size: 11px; letter-spacing: 0; white-space: nowrap; }
   .kii-keyswin .kii-row { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ── 旅の記録 */
+.kii-recs { display: grid; gap: 10px; }
+.kii-recs > p { margin: 0; }
+.kii-rec { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 6px 14px; align-items: center; padding: 8px; border: 1px solid var(--washi-deep); }
+.kii-rec-pic { grid-row: span 2; position: relative; aspect-ratio: 16 / 9; background: var(--washi-deep); overflow: hidden; }
+.kii-rec-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kii-rec-pic .kii-seal { position: absolute; left: 6px; top: 6px; }
+.kii-rec-text { display: grid; gap: 1px; font-size: var(--fs-s); line-height: 1.6; font-variant-numeric: tabular-nums; }
+.kii-rec-text b { font-size: var(--fs-m); font-weight: 600; letter-spacing: 0.08em; }
+.kii-rec-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.kii-rec-ask { flex: 1 0 100%; color: var(--shu); font-size: var(--fs-s); }
+.kii-rec-acts .is-del { margin-left: auto; }
+.kii-title-pad { margin: 14px 0 0; font-size: var(--fs-s); opacity: 0.8; }
+.kii-guide { position: absolute; right: 18px; bottom: 12px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 16px; padding: 6px 12px; background: rgba(20, 17, 14, 0.82); color: var(--washi); font-size: var(--fs-s); pointer-events: none; }
+.kii-guide[hidden] { display: none; }
+.kii-guide kbd { margin-right: 0.45em; padding: 0 0.45em; border: 1px solid rgba(232, 222, 197, 0.6); border-radius: 3px; font: inherit; }
+#ui.is-pad .kii-win { bottom: calc(3vh + 40px); }
+#ui.is-pad .kii-veil { padding-bottom: 60px; }
+#ui.is-pad .kii-dlg { bottom: 64px; }
+@media (max-width: 560px) { .kii-rec { grid-template-columns: 104px minmax(0, 1fr); } .kii-rec-pic { grid-row: auto; } .kii-rec-acts { grid-column: 1 / -1; } }

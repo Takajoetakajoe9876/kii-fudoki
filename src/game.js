@@ -132,7 +132,7 @@ export class Game {
     if (this.env.isNight !== this.wasNight) { this.wasNight = this.env.isNight; audio.stinger(this.wasNight ? 'dusk' : 'dawn'); if (this.wasNight && !this.player.lantern && !this.kago.riding) ui.toast(input.device === 'touch' ? '日が落ちた。「提灯」で灯をともす' : `日が落ちた。${input.label('lantern')} で提灯をともす`); }
     if (this.saveT > 20 && !this.busy) { this.saveT = 0; this.store(); }
   }
-  store() { const p = this.player.pos; state.pos = { x: p.x, z: p.z, yaw: this.player.yaw }; state.ride = this.kago.record(); state.time = this.env.time; state.day = this.env.day; state.month = this.env.month; return save(); }
+  store(n = 0, shot = '') { const p = this.player.pos; state.pos = { x: p.x, z: p.z, yaw: this.player.yaw }; state.ride = this.kago.record(); state.time = this.env.time; state.day = this.env.day; state.month = this.env.month; return save({ place: this.place ? this.place.name : (this.route && this.route.name) || '', date: this.env.dateText(), clock: this.env.clockText(), shot }, n); }
 }
 
 // 雪。視点のまわりだけに降らせる

@@ -9,6 +9,7 @@ export const ACTIONS = [
   ['sense', '勘ばたらき', 'KeyV', 'B3', '勘'], ['lantern', '提灯', 'KeyF', 'B4', '提灯'], ['eat', '握り飯を食べる', 'KeyR', 'B5', '飯'], ['drop', '持ち物を置く', 'KeyQ', 'B15'],
   ['auto', '歩きつづける', 'KeyG', 'B10'], ['view', '視点を正面へ（駕籠では中と外）', 'KeyC', 'B11', '視点'], ['zoom', '視点の寄り引き', 'KeyZ', 'B6'],
   ['map', '地図', 'KeyM', 'B8', '地図'], ['cases', '事件帳', 'KeyK', 'B12', '事件帳'], ['codex', '風土記', 'KeyJ', 'B13'], ['menu', '品書き', 'KeyP', 'B9', '品書き'],
+  ['save', '記録（保存と読み込み）', 'KeyO', 'B14', '記録'],
 ];
 const DEF = { keys: {}, pad: {} }, NAME = {}, TOUCH = {}; for (const [id, name, k, p, t] of ACTIONS) { DEF.keys[id] = k; if (p) DEF.pad[id] = p; NAME[id] = name; TOUCH[id] = t || name; }
 // ほかに割り当てが無いときだけ効く、昔からの別の鍵
@@ -21,6 +22,18 @@ const PADN = {
 const KEYN = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: '右Shift', Enter: 'Enter', Backspace: 'BackSpace', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Mouse0: '左クリック', Mouse1: '中クリック', Mouse2: '右クリック', Mouse3: '戻るボタン', Mouse4: '進むボタン', Comma: '、', Period: '。', Slash: '/', Semicolon: ';', Quote: ':', BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Backquote: '`', Backslash: '\\', IntlRo: 'ろ', IntlYen: '¥', CapsLock: 'Caps', Tab: 'Tab' };
 const BANNED = /^(Escape|Control|Meta|Alt|F\d|OS|ContextMenu|Lang|Convert|NonConvert|KanaMode)/;
 export const codeName = (c) => (!c ? '―' : KEYN[c] || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, '数字盤'));
+// 並びが標準でない機器（一部の無線・変換器）を、標準の並び（ボタン 16 と軸 4）へ直す。
+// 十字が軸で来るもの、引き金が軸で来るもの（放したとき ±1 で止まる）を見分ける
+const RAW_PS = [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11]; let rest = null;
+function normal(g) {
+  const B = g.buttons.map((b) => (typeof b === 'object' ? b.pressed || b.value > 0.5 : b > 0.5)); if (g.mapping === 'standard') return { b: B.slice(0, 16), a: g.axes };
+  const A = [...g.axes], ps = padKind === 'ps' && B.length < 16; if (!rest || rest.id !== g.index) rest = { id: g.index, r: A.map((v) => (Math.abs(v) > 0.9 ? v : 0)) };
+  const b = Array.from({ length: 16 }, (_, i) => (ps ? RAW_PS[i] !== undefined && !!B[RAW_PS[i]] : !!B[i])); let hat = -1;
+  if (A.length > 9) hat = 9; if (hat > 0) { const v = A[hat]; if (v >= -1.05 && v <= 1.05) { const k = Math.round((v + 1) * 3.5); if (Math.abs((v + 1) * 3.5 - k) < 0.12 && v !== 0) { if (k === 7 || k <= 1) b[12] = true; if (k >= 1 && k <= 3) b[15] = true; if (k >= 3 && k <= 5) b[13] = true; if (k >= 5 && k <= 7) b[14] = true; } } }
+  else if (A.length >= 8) { if (A[6] < -0.5) b[14] = true; if (A[6] > 0.5) b[15] = true; if (A[7] < -0.5) b[12] = true; if (A[7] > 0.5) b[13] = true; }
+  const s = []; for (let i = 2; i < Math.min(6, A.length); i++) if (!rest.r[i]) s.push(i); const [rx, ry] = ps && A.length > 5 ? [2, 5] : s;
+  return { b, a: [A[0], A[1], rx == null ? 0 : A[rx], ry == null ? 0 : A[ry]] };
+}
 const S = () => state.settings;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const coarse = () => { try { return matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0; } catch (e) { return false; } };
@@ -93,12 +106,12 @@ export const input = {
   update(dt) {
     let list = null; if (!padBlocked) try { list = navigator.getGamepads ? navigator.getGamepads() : null; } catch (e) { padBlocked = true; }
     let g = null; if (list) { const live = [...list].filter((q) => q && q.connected !== false); g = live.find((q) => q.index === padIdx) || live[0] || null; for (const q of live) if (q !== g && q.buttons.some((b) => b.pressed)) { g = q; prev = []; break; } }
-    if (!g) { if (padIdx >= 0) { padIdx = -1; prev = []; padHeld.clear(); this.lx = this.ly = 0; UI.toast('コントローラーが外れた', 'bad'); if (this.device === 'pad') this.setDevice(this.touchable ? 'touch' : 'kbm'); if (P.active) UI.openMenu(); } return; }
-    if (padIdx !== g.index) { padIdx = g.index; padName = String(g.id || ''); padKind = /xbox|045e|xinput/i.test(padName) ? 'std' : /sony|dualsense|dualshock|054c|playstation|wireless controller/i.test(padName) ? 'ps' : /nintendo|057e|joy-?con|switch|pro controller/i.test(padName) ? 'nin' : 'std'; prev = g.buttons.map(() => false); UI.toast('コントローラーがつながった。品書きの「操作の割り当て」で変えられる', 'good'); this.relabel(); }
-    const dz = clamp(S().dead ?? 0.15, 0.02, 0.6); const st = (x, y) => { const m = Math.hypot(x || 0, y || 0); if (m < dz) return [0, 0]; const k = Math.min(1, (m - dz) / (0.96 - dz)) / m; return [x * k, y * k]; };
-    let L = st(g.axes[0], g.axes[1]), R = st(g.axes[2], g.axes[3]); if (S().swapSticks) [L, R] = [R, L]; const blocked = UI.isBlocking();
+    if (!g) { if (padIdx >= 0) { padIdx = -1; rest = null; prev = []; padHeld.clear(); this.lx = this.ly = 0; UI.toast('コントローラーが外れた', 'bad'); if (this.device === 'pad') this.setDevice(this.touchable ? 'touch' : 'kbm'); if (P.active) UI.openMenu(); } return; }
+    if (padIdx !== g.index) { padIdx = g.index; padName = String(g.id || ''); padKind = /xbox|045e|xinput/i.test(padName) ? 'std' : /sony|dualsense|dualshock|054c|playstation|wireless controller/i.test(padName) ? 'ps' : /nintendo|057e|joy-?con|switch|pro controller/i.test(padName) ? 'nin' : 'std'; prev = []; UI.toast('コントローラーがつながった。題字も会話も、すべてこれで操れる', 'good'); this.relabel(); }
+    const dz = clamp(S().dead ?? 0.15, 0.02, 0.6); const N = normal(g); const st = (x, y) => { const m = Math.hypot(x || 0, y || 0); if (m < dz) return [0, 0]; const k = Math.min(1, (m - dz) / (0.96 - dz)) / m; return [x * k, y * k]; };
+    let L = st(N.a[0], N.a[1]), R = st(N.a[2], N.a[3]); if (S().swapSticks) [L, R] = [R, L]; const blocked = UI.isBlocking();
     if (L[0] || L[1] || R[0] || R[1]) this.setDevice('pad');
-    const now = g.buttons.map((b) => (typeof b === 'object' ? b.pressed || b.value > 0.5 : b > 0.5)); padHeld.clear();
+    const now = N.b; padHeld.clear();
     for (let i = 0; i < now.length; i++) {
       if (!now[i]) { eaten.delete(i); prev[i] = false; continue; } const edge = !prev[i]; prev[i] = true; if (edge) { this.setDevice('pad'); if (capture && capture.kind === 'pad') { if (i < 16) { const c = capture; capture = null; eaten.add(i); c.cb('B' + i); } continue; } }
       const a = this.actionOf('pad', 'B' + i);
@@ -112,14 +125,14 @@ export const input = {
     }
     navD = ''; this.lx = L[0]; this.ly = L[1]; const sp = 2.6 * (S().padSens ?? 1) * dt, cv = (v) => Math.sign(v) * Math.pow(Math.abs(v), 1.6); if (P.active && (R[0] || R[1])) this.look(cv(R[0]) * sp, cv(R[1]) * sp * 0.75);
   },
-  padUi(i, a) { const ok = padKind === 'nin' ? 1 : 0, no = padKind === 'nin' ? 0 : 1; if (i === ok) UI.confirm(); else if (i === no) UI.back(); else if (i === 4 || i === 5) UI.tab(i === 4 ? -1 : 1); else if (i === 9) UI.back(true); else if (i < 12 && (a === 'map' || a === 'cases' || a === 'codex')) UI.act(a); },
+  padUi(i, a) { const ok = padKind === 'nin' ? 1 : 0, no = padKind === 'nin' ? 0 : 1; if (i === ok) UI.confirm(); else if (i === no) UI.back(); else if (i === 4 || i === 5) UI.tab(i === 4 ? -1 : 1); else if (i === 9) UI.back(true); else if (i === 3 || (i < 12 && a === 'save')) UI.records(); else if (i < 12 && (a === 'map' || a === 'cases' || a === 'codex')) UI.act(a); },
 
   // ── 指
   buildTouch() {
     const box = el('div', 'kii-touch'); box.setAttribute('aria-label', '指で操る札'); T = { box }; T.base = el('div', 'kii-stick'); T.knob = el('i', ''); T.base.append(T.knob); box.append(T.base);
     const b = (a, cls, txt, tap) => { const e = el('button', 'kii-tb ' + cls, txt || TOUCH[a]); e.type = 'button'; e.dataset.a = a; if (tap) { e.addEventListener('click', (ev) => { ev.stopPropagation(); tap(); }); } else { e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); lastTouch = performance.now(); this.setDevice('touch'); try { e.setPointerCapture(ev.pointerId); } catch (er) { /* 掴めなくても続ける */ } e.classList.add('is-down'); if (a === 'run') { runLatch = !runLatch; e.setAttribute('aria-pressed', String(runLatch)); return; } touchHeld.add(a); this.act(a); }); const up = () => { e.classList.remove('is-down'); touchHeld.delete(a); }; e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); e.addEventListener('lostpointercapture', up); } return e; };
     const pad = el('div', 'kii-tpad'); pad.append(b('interact', 'is-main a1'), b('strike', 'is-main a2'), b('jump', 'a3'), T.run = b('run', 'a4'), b('sense', 'a5'), b('lantern', 'a6'), T.view = b('view', 'a7'));
-    const top = el('div', 'kii-ttop'); const go = (a) => () => this.act(a); top.append(b('map', '', '', go('map')), b('cases', '', '', go('cases')), b('menu', '', '', go('menu')));
+    const top = el('div', 'kii-ttop'); const go = (a) => () => this.act(a); top.append(b('map', '', '', go('map')), b('cases', '', '', go('cases')), b('save', '', '', go('save')), b('menu', '', '', go('menu')));
     const d = document.documentElement, can = (document.fullscreenEnabled || document.webkitFullscreenEnabled) && (d.requestFullscreen || d.webkitRequestFullscreen); if (can) top.append(b('full', '', '全画面', () => this.fullscreen()));
     box.append(top, pad); return box;
   },

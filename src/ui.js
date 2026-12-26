@@ -61,7 +61,7 @@ const placeById = (id) => (G && G.world && ((G.world.placeById && G.world.placeB
 function ensureState() { for (const k of ['discovered', 'surveyed', 'stamps', 'quests']) if (!state[k]) state[k] = {}; }
 function blocking() { return !!(loadingOn || titleOn || introOn || dlg || entryOpen || sheetOpen || win); }
 function notifyBlock() {
-  const b = blocking(); touchVis();
+  const b = blocking(); touchVis(); guide();
   if (D) D.hud.hidden = loadingOn || titleOn || introOn;
   if (b !== lastBlock) { lastBlock = b; act('onBlock', b); }
 }
@@ -71,9 +71,17 @@ const keyName = (a) => (a === 'back' ? input.backLabel() : a === 'ok' ? input.co
 const klText = (e) => { e.textContent = input.device === 'touch' ? e.dataset.kl : `${e.dataset.kl}（${keyName(e.dataset.ka)}）`; };
 const keyed = (text, a) => { const e = h('span', 'kii-kl'); e.dataset.kl = text; e.dataset.ka = a; klText(e); return e; };
 function relabel() {
-  if (!D) return; D.root.classList.toggle('is-pad', input.device === 'pad'); D.root.classList.toggle('is-touch', input.device === 'touch'); D.root.querySelectorAll('.kii-kl').forEach(klText); if (dlg) dlgFoot(); cache.prompt = null; if (promptNow) ui.prompt(promptNow); touchVis();
+  if (!D) return; D.root.classList.toggle('is-pad', input.device === 'pad'); D.root.classList.toggle('is-touch', input.device === 'touch'); D.root.querySelectorAll('.kii-kl').forEach(klText); if (dlg) dlgFoot(); cache.prompt = null; if (promptNow) ui.prompt(promptNow); touchVis(); guide(); padNote();
   if (win === 'keys') keysUI.labels(); if (win === 'map') { mapUI.note(); mapUI.draw(); } const f = scope(); if (input.device === 'pad' && f && !f.contains(document.activeElement)) focusFirst(f);
 }
+// コントローラーのとき、いま効くボタンを画面の下に出す
+function guide() {
+  if (!D || !D.guide) return; const on = input.device === 'pad' && blocking() && !loadingOn; D.guide.hidden = !on; if (!on) return; const L = (n) => input.padLabel('B' + n), it = [];
+  if (dlg && !sheetOpen && dlg.i < dlg.pages.length - 1) it.push([keyName('ok'), '送る'], [keyName('back'), '切り上げる']); else if (win === 'map' && !sheetOpen) it.push(['スティック', '動かす'], [`${L(4)} ${L(5)}`, '縮める・広げる'], ['十字', '選ぶ'], [keyName('ok'), '決める'], [keyName('back'), '戻る']);
+  else { it.push(['十字・スティック', '選ぶ'], [keyName('ok'), '決める']); if (!(titleOn && !sheetOpen) && !introOn) it.push([keyName('back'), '戻る']); if (win === 'codex' && !sheetOpen) it.push([`${L(4)} ${L(5)}`, '見出しを替える']); }
+  if (!introOn && !recOn && (!titleOn || ST.hasSave())) it.push([L(3), '記録']); clear(D.guide); for (const [k, t] of it) D.guide.append(h('span', null, h('kbd', null, k), t));
+}
+function padNote() { if (D && D.padNote) D.padNote.textContent = input.device === 'pad' ? 'コントローラーで操作中' : input.padBlocked ? '' : 'コントローラーでも遊べる。つないで、どれかのボタンを押す'; }
 function touchVis() { input.showTouch(input.device === 'touch' && !blocking()); }
 
 // ───────── 要素を作る
@@ -108,8 +116,8 @@ function ensureDom() {
   D.loading = h('div', 'kii-loading', h('div', 'kii-daiji', '紀伊風土記'), h('div', 'kii-loading-bar', D.loadBar), D.loadText); D.loading.hidden = true;
   D.title = h('div', 'kii-title'); D.title.hidden = true;
   D.intro = h('div', 'kii-intro'); D.intro.hidden = true;
-  D.touch = input.buildTouch(); D.touch.hidden = true;
-  root.append(D.hud, D.touch, D.banner, D.backdrop, D.winHost, D.dlg, D.title, D.intro, D.overHost, D.toasts, D.loading);
+  D.touch = input.buildTouch(); D.touch.hidden = true; D.guide = h('div', 'kii-guide'); D.guide.hidden = true; D.guide.setAttribute('aria-hidden', 'true');
+  root.append(D.hud, D.touch, D.banner, D.backdrop, D.winHost, D.dlg, D.title, D.intro, D.overHost, D.guide, D.toasts, D.loading);
   input.onDevice(relabel); root.classList.toggle('is-touch', input.device === 'touch');
   window.addEventListener('resize', () => { if (win === 'map') mapUI.draw(); });
   return D;
@@ -206,7 +214,7 @@ function renderDlg() {
   if (last) dlg.options.forEach((op, i) => {
     const b = btn('kii-dlg-opt', null, () => { if (performance.now() - dlg.at > 200 || dlg.pages.length > 1) dlgChoose(i); }); b.append(h('span', 'n', `${i + 1}`), h('span', null, op.label || '閉じる')); D.dlgOpts.append(b);
   });
-  dlgFoot(); if (last && input.device === 'pad') { const f = D.dlgOpts.querySelector('button'); if (f) f.focus({ preventScroll: true }); }
+  guide(); dlgFoot(); if (last && input.device === 'pad') { const f = D.dlgOpts.querySelector('button'); if (f) f.focus({ preventScroll: true }); }
 }
 function dlgFoot() {
   const last = dlg.i >= dlg.pages.length - 1, t = input.device === 'touch', k = keyName('ok'), n = `${dlg.i + 1} / ${dlg.pages.length}`;
@@ -237,7 +245,7 @@ function openOver(node, onClose) {
 }
 function closeOver() {
   if (!entryOpen && !sheetOpen) return;
-  clear(D.overHost); entryOpen = false; sheetOpen = false; const f = overClose; overClose = null; notifyBlock(); if (f) f();
+  clear(D.overHost); entryOpen = false; sheetOpen = false; recOn = false; const f = overClose; overClose = null; notifyBlock(); if (f) f();
 }
 function showEntry(o = {}) {
   ensureDom(); if (win) closeWin();
@@ -284,12 +292,15 @@ function showTitle() {
   const head = h('div', 'kii-title-head', h('h1', 'kii-daiji', '紀伊風土記'), h('div', 'kii-title-sub', '文政十三年　御蔭参りの春'));
   const body = h('div', 'kii-title-body',
     h('p', 'kii-title-lead', '紀州藩『紀伊続風土記』編纂の書役として、紀伊半島の道と村を歩いて書き留める。'),
-    btn('kii-title-btn', 'はじめから', () => beginNew()),
-    ST.hasSave && ST.hasSave() ? btn('kii-title-btn', 'つづきから', () => { hideTitle(); act('start', false); }) : null,
+    btn('kii-title-btn', 'はじめから', () => askNew()),
+    ST.hasSave() ? btn('kii-title-btn', 'つづきから', () => { hideTitle(); act('start', false); }) : null,
+    ST.hasSave() ? btn('kii-title-btn', '記録をえらぶ', () => recUI.open()) : null,
     btn('kii-title-btn is-minor', '操作の一覧', () => showSheet('操作', keysList())),
-    btn('kii-title-btn is-minor', '考証の断り書き', () => showSheet('考証の断り書き', notesList())));
+    btn('kii-title-btn is-minor', '考証の断り書き', () => showSheet('考証の断り書き', notesList())),
+    D.padNote = h('p', 'kii-title-pad', ''));
+  padNote();
   D.title.append(head, body); D.title.hidden = false; titleOn = true; notifyBlock();
-  const b = body.querySelector('button'); if (b) b.focus({ preventScroll: true });
+  const bs = [...body.querySelectorAll('button')], b = bs.find((e) => e.textContent === 'つづきから') || bs[0]; if (b) b.focus({ preventScroll: true });
 }
 function hideTitle() { titleOn = false; D.title.hidden = true; notifyBlock(); }
 function beginNew() {
@@ -309,6 +320,40 @@ function beginNew() {
   row.append(next, skip); D.intro.append(inner); D.intro.hidden = false; introOn = true; titleOn = false; D.title.hidden = true; step(); notifyBlock();
 }
 
+// ───────── 旅の記録（三つの札と、自動の控え）
+let recOn = false;
+const KAN = ['控', '一', '二', '三'];
+const when = (t) => { if (!t) return '以前の記録'; const d = new Date(t), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const recUI = {
+  list: null, ask: null, back: null, onTitle: false,
+  open() {
+    if (loadingOn || introOn || recOn || (titleOn && !ST.hasSave())) return; if (act2('busy')) { toast('移っているあいだは記録できない。少し待つ'); return; }
+    if (entryOpen || sheetOpen) closeOver(); this.back = document.activeElement; this.onTitle = titleOn; this.ask = null; this.list = h('div', 'kii-recs'); if (!this.onTitle) act('saveNow');
+    recOn = true; showSheet(this.onTitle ? '記録をえらぶ' : '旅の記録', this.list, () => { const b = this.back; if (b && b.isConnected && blocking()) b.focus({ preventScroll: true }); if (titleOn) showTitle(); }); this.render();
+  },
+  render(focus) {
+    clear(this.list); if (!this.onTitle) this.list.append(h('p', 'kii-win-note', '一・二・三の札に保存できる。「控」は歩くあいだ自動で書かれ、札は上書きしない。'));
+    for (const n of [1, 2, 3, 0]) this.list.append(this.card(n)); const b = this.list.querySelector(focus || (this.onTitle ? 'button' : `[data-n="${this.last || 1}"] button`)) || this.list.querySelector('button'); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' }); }
+  },
+  card(n) {
+    const i = ST.slotInfo(n), acts = h('div', 'kii-rec-acts'), b = (cls, t, fn) => { const e = btn('kii-btn ' + cls, t, fn); e.setAttribute('aria-label', `${n ? KAN[n] + 'の札' : '自動の控え'}：${t}`); return e; };
+    const pic = h('div', 'kii-rec-pic', h('span', 'kii-seal', KAN[n])); if (i && i.shot) { const m = h('img'); m.src = i.shot; m.alt = ''; pic.prepend(m); }
+    const text = i ? h('div', 'kii-rec-text', h('b', null, i.place || (i.at ? '道の途中' : '以前からの旅')), h('span', null, [i.date, i.clock].filter(Boolean).join('　')), h('span', null, `訪ねた地 ${i.discovered}　書留 ${i.surveyed}　解いた事件 ${i.solved}　路銀 ${i.money}文`), h('span', 'kii-dim', (n ? '' : '自動の控え　') + when(i.at))) : h('div', 'kii-rec-text', h('b', null, n ? '空いている' : 'まだ控えがない'));
+    const ask = this.ask && this.ask.n === n ? this.ask.k : null, no = b('', 'やめる', () => { this.ask = null; this.render(`[data-n="${n}"] button`); }), want = (k) => () => { this.ask = { n, k }; this.render(`[data-n="${n}"] button${k === 'del' ? ':last-child' : ''}`); };
+    if (ask) acts.append(h('span', 'kii-rec-ask', { save: '前の記録は消える。上書きする？', load: '保存していない分は消える。この記録から始める？', del: 'この記録を消す？' }[ask]), b('kii-btn-shu', { save: '上書きする', load: '読み込む', del: '消す' }[ask], () => this[ask](n)), no);
+    else { if (n && !this.onTitle) acts.append(b('kii-btn-shu', i ? '上書き保存' : 'ここに保存', i ? want('save') : () => this.save(n))); if (i && (n || this.onTitle)) acts.append(b('', this.onTitle ? 'ここから始める' : '読み込む', this.onTitle ? () => this.load(n) : want('load'))); if (i && n) acts.append(b('is-del', '消す', want('del'))); }
+    const c = h('div', 'kii-rec' + (i ? '' : ' is-empty'), pic, text, acts); c.dataset.n = n; return c;
+  },
+  save(n) { const ok = act('saveSlot', n); this.ask = null; if (ok) this.last = n; if (G.audio && ok) G.audio.ui('stamp'); toast(ok ? `${KAN[n]}の札に旅を記録した` : '保存できなかった。この機器の空きが足りないか、書き留めが許されていない', ok ? 'good' : 'bad'); this.render(`[data-n="${n}"] button`); },
+  load(n) { this.last = n || this.last; this.back = null; titleOn = false; D.title.hidden = true; closeOver(); closeDlg(); closeWin(); act('start', false, n); toast(`${n ? KAN[n] + 'の札' : '控え'}から旅をつづける`, 'good'); },
+  del(n) { ST.erase(n); this.ask = null; if (this.last === n) this.last = 0; toast(`${KAN[n]}の札を空けた`); if (this.onTitle && !ST.hasSave()) { closeOver(); return; } this.render(`[data-n="${n}"] button`); },
+};
+const act2 = (k) => { try { return G.actions[k]; } catch (e) { return undefined; } };
+// はじめから。控えにしか無い旅があれば、消える前に尋ねる
+function askNew() {
+  if (!ST.unsaved()) { beginNew(); return; } const free = [1, 2, 3].find((n) => !ST.slotInfo(n)); const go = () => { closeOver(); beginNew(); };
+  showSheet('はじめから', h('div', null, h('p', null, '札に保存していない進みがある。新しく始めると、自動の控えは新しい旅で書き換わる。'), h('div', 'kii-menu-main', free ? btn('kii-btn kii-btn-shu', `${KAN[free]}の札に残して始める`, () => { if (ST.copy(0, free)) go(); else toast('残せなかった。この機器の空きが足りない', 'bad'); }) : null, btn('kii-btn', '残さずに始める', go), free ? null : btn('kii-btn', '記録を見る', () => { closeOver(); recUI.open(); }))));
+}
 // ───────── 窓の出し入れ
 function openWin(name) {
   ensureDom(); if (loadingOn || titleOn || introOn || dlg || entryOpen || sheetOpen) return;
@@ -663,7 +708,7 @@ const menuUI = {
     const menu = h('div', 'kii-menu kii-paper', h('h2', null, '品書き'),
       h('div', 'kii-menu-main',
         btn('kii-btn kii-btn-shu', 'つづける', () => closeWin()),
-        btn('kii-btn', '保存する', () => { const ok = G && G.actions && G.actions.saveNow ? act('saveNow') : ST.save(); toast(ok === false ? '保存できなかった（この場所では書き留められない）' : '旅の記録を書き留めた', ok === false ? 'bad' : 'good'); }),
+        btn('kii-btn', '記録（保存・読み込み）', () => recUI.open()),
         btn('kii-btn', '地図', () => openWin('map')), btn('kii-btn', '事件帳', () => openCases()), btn('kii-btn', '風土記', () => { if (codexUI.tab === 'jiken') codexUI.tab = 'chishi'; openWin('codex'); }),
         btn('kii-btn', '操作の割り当て', () => openWin('keys')),
         btn('kii-btn', '題字へ戻る', () => { act('saveNow'); closeWin(true); showTitle(); })),
@@ -709,7 +754,7 @@ function focusFirst(s) { const l = focusables(s); const b = s.querySelector('.ki
 function scroller(s) { const l = [...s.querySelectorAll('.kii-col:last-child,.kii-codex,.kii-menu,.kii-sheet,.kii-scroll-body,.kii-keyswin,.kii-map-info,.kii-dlg')]; if (s.scrollHeight > s.clientHeight + 4) l.push(s); return l.find((e) => e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)); }
 function scrollBy(d) { const s = scope(), e = s && scroller(s); if (!e) return false; const t = e.scrollTop; e.scrollTop += d; return Math.abs(e.scrollTop - t) > 0.5; }
 function nav(dx, dy) {
-  const s = scope(); if (!s) return; if (dlg && dlg.i < dlg.pages.length - 1) return; const cur = document.activeElement; const list = focusables(s);
+  const s = scope(); if (!s) return; if (dlg && !sheetOpen && dlg.i < dlg.pages.length - 1) return; const cur = document.activeElement; const list = focusables(s);
   if (!cur || !list.includes(cur)) { focusFirst(s); return; }
   if (cur.type === 'range' && dx) { const st = parseFloat(cur.dataset.step || cur.step) || 0.1; cur.value = clamp(parseFloat(cur.value) + dx * st, +cur.min, +cur.max); cur.dispatchEvent(new Event('input')); return; }
   const a = cur.getBoundingClientRect(); let best = null, bs = 1e9, gap = 0;
@@ -721,7 +766,7 @@ function nav(dx, dy) {
 }
 function padConfirm() {
   const s = scope(); if (!s) return; const a = document.activeElement;
-  if (dlg) { if (dlg.i < dlg.pages.length - 1 || !D.dlgOpts.contains(a)) dlgAdvance(true); else a.click(); return; }
+  if (dlg && !sheetOpen && !entryOpen) { if (dlg.i < dlg.pages.length - 1 || !D.dlgOpts.contains(a)) dlgAdvance(true); else a.click(); return; }
   if (win === 'map' && a === mapUI.cv) { mapUI.pickMid(); return; } if (a && s.contains(a) && a !== s && a.type !== 'range' && a.matches('button,input,summary')) { a.click(); return; } if (entryOpen || sheetOpen) closeOver(); else focusFirst(s);
 }
 function padBack(all) { if (entryOpen || sheetOpen) closeOver(); else if (dlg) closeDlg(); else if (win === 'keys' && !all) openWin('menu'); else if (win) closeWin(); }
@@ -729,6 +774,7 @@ function padTab(d) { if (win === 'map') { mapUI.zoom(d > 0 ? 1.5 : 1 / 1.5); ret
 function padMap(x, y, ry, dt) { if (win !== 'map' || !mapUI.cv || entryOpen || sheetOpen) return false; if (x || y) { const k = 620 * dt / mapUI.scale; mapUI.cx += x * k; mapUI.cz += y * k; mapUI.cv.focus({ preventScroll: true }); } if (ry) mapUI.zoom(Math.exp(-ry * 1.8 * dt)); else if (x || y) mapUI.draw(); return true; }
 // 動作を受ける。画面で使ったら true
 function onAct(a) {
+  if (a === 'save') { recUI.open(); return true; }
   if (loadingOn || titleOn || introOn || entryOpen || sheetOpen || dlg) return true;
   if (a === 'map') toggleWin('map'); else if (a === 'codex') { if (win !== 'codex' && codexUI.tab === 'jiken') codexUI.tab = 'chishi'; toggleWin('codex'); } else if (a === 'cases') { if (win === 'codex' && codexUI.tab === 'jiken') closeWin(); else openCases(); } else if (a === 'menu') { if (win) closeWin(); else openWin('menu'); } else return !!win; return true;
 }
@@ -739,6 +785,8 @@ function onKey(e, a) {
   const k = e.key, on = e.target, typing = typingTarget(e), ar = ARROW[e.code], mod = e.metaKey || e.ctrlKey || e.altKey, use = () => { e.preventDefault(); return true; };
   const ok = a === 'interact' || (k === 'Enter' && on.tagName !== 'BUTTON' && on.tagName !== 'SUMMARY');
   if (ar && blocking() && !mod && !typing && on !== mapUI.cv) { nav(ar[0], ar[1]); return use(); }
+  if (a === 'save' && !recOn && !introOn && !typing && !mod && !e.repeat) { recUI.open(); return use(); }
+  if (recOn && ok && a === 'interact') { if (!e.repeat) padConfirm(); return use(); }
   if (entryOpen || sheetOpen) { if (k === 'Escape' || (!typing && !e.repeat && ok && performance.now() - overAt > 260)) { closeOver(); return use(); } return true; }
   if (introOn || titleOn) return true;
   if (dlg) {
@@ -778,6 +826,6 @@ export const ui = {
   toggleMap() { toggleWin('map'); }, toggleCodex() { toggleWin('codex'); }, toggleMenu() { toggleWin('menu'); },
   openMenu() { if (!blocking()) openWin('menu'); },
   closeAll() { if (!D) return; closeDlg(); closeOver(); closeWin(); },
-  isBlocking: blocking, key: onKey, act: onAct, nav, confirm: padConfirm, back: padBack, tab: padTab, scroll: scrollBy, padMap,
+  isBlocking: blocking, key: onKey, act: onAct, nav, confirm: padConfirm, back: padBack, tab: padTab, scroll: scrollBy, padMap, records() { recUI.open(); },
   fmtDist,
 };

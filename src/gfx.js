@@ -12,6 +12,7 @@ export const U = {
   uSnow: { value: 0 },                                   // 雪の量（冬）
   uTreeFade: { value: new THREE.Vector2(420, 900) },
   uNight: { value: 0 },
+  uRm: { value: new THREE.Vector4(0, 0, 1, 0) }, uRh: { value: new THREE.Vector3(0, 0, -1e9) }, // 開いている店の間取り（中心xz・向き cos sin ／ 半幅・半奥行・天井）
   tSkyV: { value: null }, tSkyT: { value: null }, uSkyV: { value: new THREE.Vector4(0, 0, 1, 0) }, uBnc: { value: new THREE.Vector3() }, // 空の光の届きぐあい（skyvis.js）
 };
 

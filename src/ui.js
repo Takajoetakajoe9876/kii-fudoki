@@ -1,5 +1,7 @@
 // 画面（DOM と 2D canvas）。HUD、題字、会話、調べ書き、地図、風土記、品書き。
 // 3D には触れない。`#ui` の中に必要な要素をすべて自分で作る。
+import { FOODS, KINDS as FOODKIND, foodById, goodById, compare } from './meibutsu.js';
+import { tasteBars, record } from './hold.js';
 import * as ST from './state.js';
 import * as LORE from './lore.js';
 import * as HFm from './heightfield.js';
@@ -63,7 +65,7 @@ function ensureState() { for (const k of ['discovered', 'surveyed', 'stamps', 'q
 function blocking() { return !!(loadingOn || titleOn || introOn || dlg || entryOpen || sheetOpen || win); }
 function notifyBlock() {
   const b = blocking(); touchVis(); guide();
-  if (D) D.hud.hidden = loadingOn || titleOn || introOn;
+  if (D) D.hud.hidden = loadingOn || titleOn || introOn || win === 'hold';
   if (b !== lastBlock) { lastBlock = b; act('onBlock', b); }
 }
 
@@ -79,6 +81,7 @@ function relabel() {
 function guide() {
   if (!D || !D.guide) return; const on = input.device === 'pad' && blocking() && !loadingOn; D.guide.hidden = !on; if (!on) return; const L = (n) => input.padLabel('B' + n), it = [];
   if (dlg && !sheetOpen && dlg.i < dlg.pages.length - 1) it.push([keyName('ok'), '送る'], [keyName('back'), '切り上げる']); else if (win === 'map' && !sheetOpen) it.push(['スティック', '動かす'], [`${L(4)} ${L(5)}`, '縮める・広げる'], ['十字', '選ぶ'], [keyName('ok'), '決める'], [input.padLabel('B2'), '名所へ飛ぶ'], [keyName('back'), '戻る']);
+  else if (win === 'hold' && !sheetOpen) it.push(['右スティック', '回して見る'], [`${L(4)} ${L(5)}`, '離す・寄せる'], ['十字', '選ぶ'], [keyName('ok'), '決める'], [keyName('back'), '戻す']);
   else { it.push(['十字・スティック', '選ぶ'], [keyName('ok'), '決める']); if (!(titleOn && !sheetOpen) && !introOn) it.push([keyName('back'), '戻る']); if (win === 'fly' && !sheetOpen) it.push([`${L(4)} ${L(5)}`, '組を替える']); if (win === 'codex' && !sheetOpen) it.push([`${L(4)} ${L(5)}`, '見出しを替える']); }
   if (!introOn && !recOn && (!titleOn || ST.hasSave())) it.push([L(3), '記録']); clear(D.guide); for (const [k, t] of it) D.guide.append(h('span', null, h('kbd', null, k), t));
 }
@@ -359,13 +362,13 @@ function askNew() {
 function openWin(name) {
   ensureDom(); if (loadingOn || titleOn || introOn || dlg || entryOpen || sheetOpen) return;
   if (win === name) return; if (win) closeWin(true);
-  ensureState(); win = name; winAt = performance.now(); D.backdrop.hidden = false; D.backdrop.classList.toggle('is-clear', name === 'menu'); clear(D.winHost);
-  if (name === 'map') mapUI.open(); else if (name === 'codex') codexUI.open(); else if (name === 'keys') keysUI.open(); else if (name === 'fly') flyUI.open(); else menuUI.open();
+  ensureState(); win = name; document.body.classList.toggle('is-hold', name === 'hold'); winAt = performance.now(); D.backdrop.hidden = false; D.backdrop.classList.toggle('is-clear', name === 'menu'); clear(D.winHost);
+  if (name === 'map') mapUI.open(); else if (name === 'codex') codexUI.open(); else if (name === 'keys') keysUI.open(); else if (name === 'fly') flyUI.open(); else if (name === 'hold') holdUI.open(); else menuUI.open();
   notifyBlock();
 }
 function closeWin(silent) {
   if (!win) return; if (win === 'map') mapUI.close(); input.unlisten(); if (win === 'menu' || win === 'keys') act('saveSettings');
-  win = null; if (D) { clear(D.winHost); D.backdrop.hidden = true; }
+  const wasHold = win === 'hold' && holdCtl; win = null; document.body.classList.remove('is-hold'); if (D) { clear(D.winHost); D.backdrop.hidden = true; } if (wasHold) { const c = holdCtl; holdCtl = null; c.closed(); }
   if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur();
   if (!silent) notifyBlock();
 }
@@ -567,7 +570,7 @@ const flyUI = {
 // ───────── 風土記
 const codexUI = {
   tab: 'chishi', reg: null, place: null, route: null, feat: null, quest: null, jken: null, wrong: null, body: null, tabsEl: null,
-  TABS: [['jiken', '事件帳'], ['chishi', '地誌'], ['kaido', '街道'], ['tebiki', '暮らしの手引き'], ['shirabe', '調べ'], ['nokyo', '納経帳']],
+  TABS: [['jiken', '事件帳'], ['chishi', '地誌'], ['kaido', '街道'], ['tebiki', '暮らしの手引き'], ['shirabe', '調べ'], ['nokyo', '納経帳'], ['aji', '味くらべ帳']],
   open() {
     this.tabsEl = h('div', 'kii-tabs'); this.tabsEl.setAttribute('role', 'tablist');
     this.body = h('div'); this.body.style.cssText = 'position:absolute;inset:0';
@@ -579,7 +582,7 @@ const codexUI = {
     clear(this.tabsEl);
     for (const [id, label] of this.TABS) { const b = btn('kii-tab', label, () => { this.tab = id; this.render(); }); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(this.tab === id)); this.tabsEl.append(b); }
     clear(this.body);
-    ({ jiken: this.jiken, chishi: this.chishi, kaido: this.kaido, tebiki: this.tebiki, shirabe: this.shirabe, nokyo: this.nokyo })[this.tab].call(this);
+    ({ jiken: this.jiken, chishi: this.chishi, kaido: this.kaido, tebiki: this.tebiki, shirabe: this.shirabe, nokyo: this.nokyo, aji: () => ajiUI.paint(this) })[this.tab].call(this);
   },
   cols(n) { const g = h('div', 'kii-codex' + (n === 2 ? ' two' : n === 1 ? ' one' : '')); const cs = []; for (let i = 0; i < n; i++) { const c = h('div', 'kii-col'); cs.push(c); g.append(c); } this.body.append(g); return cs; },
   item(title, sub, current, fn, cls) { const b = btn('kii-item' + (cls ? ' ' + cls : ''), null, fn); b.append(h('span', 't', title), sub ? h('span', 's', sub) : null); if (current) b.setAttribute('aria-current', 'true'); return h('li', null, b); },
@@ -782,8 +785,8 @@ function padConfirm() {
   if (win === 'map' && a === mapUI.cv) { mapUI.pickMid(); return; } if (a && s.contains(a) && a !== s && a.type !== 'range' && a.matches('button,input,summary')) { a.click(); return; } if (entryOpen || sheetOpen) closeOver(); else focusFirst(s);
 }
 function padBack(all) { if (entryOpen || sheetOpen) closeOver(); else if (dlg) closeDlg(); else if (win === 'keys' && !all) openWin('menu'); else if (win) closeWin(); }
-function padTab(d) { if (win === 'map') { mapUI.zoom(d > 0 ? 1.5 : 1 / 1.5); return; } if (win === 'fly') { flyUI.jump(d); return; } if (win !== 'codex') return; const T = codexUI.TABS, i = T.findIndex((t) => t[0] === codexUI.tab); codexUI.tab = T[(i + d + T.length) % T.length][0]; codexUI.render(); const b = codexUI.tabsEl.querySelector('[aria-selected="true"]'); if (b) b.focus({ preventScroll: true }); }
-function padMap(x, y, ry, dt) { if (win !== 'map' || !mapUI.cv || entryOpen || sheetOpen) return false; if (x || y) { const k = 620 * dt / mapUI.scale; mapUI.cx += x * k; mapUI.cz += y * k; mapUI.cv.focus({ preventScroll: true }); } if (ry) mapUI.zoom(Math.exp(-ry * 1.8 * dt)); else if (x || y) mapUI.draw(); return true; }
+function padTab(d) { if (win === 'hold') { holdCtl.near(d * 0.12); return; } if (win === 'map') { mapUI.zoom(d > 0 ? 1.5 : 1 / 1.5); return; } if (win === 'fly') { flyUI.jump(d); return; } if (win !== 'codex') return; const T = codexUI.TABS, i = T.findIndex((t) => t[0] === codexUI.tab); codexUI.tab = T[(i + d + T.length) % T.length][0]; codexUI.render(); const b = codexUI.tabsEl.querySelector('[aria-selected="true"]'); if (b) b.focus({ preventScroll: true }); }
+function padMap(x, y, ry, dt, rx = 0) { if (win === 'hold' && holdCtl && !entryOpen && !sheetOpen) { if (holdCtl.done && Math.abs(ry) > Math.abs(rx)) holdCtl.card.scrollTop += ry * 900 * dt; else if (rx || ry) holdCtl.turn(rx * dt * 2.6, ry * dt * 2.6); return 2; } if (win !== 'map' || !mapUI.cv || entryOpen || sheetOpen) return false; if (x || y) { const k = 620 * dt / mapUI.scale; mapUI.cx += x * k; mapUI.cz += y * k; mapUI.cv.focus({ preventScroll: true }); } if (ry) mapUI.zoom(Math.exp(-ry * 1.8 * dt)); else if (x || y) mapUI.draw(); return true; }
 // 動作を受ける。画面で使ったら true
 function onAct(a) {
   if (a === 'save') { recUI.open(); return true; }
@@ -807,6 +810,7 @@ function onKey(e, a) {
     if (ok || k === ' ') { dlgAdvance(true); return use(); } return true;
   }
   if (k === 'Escape') { if (win === 'keys') openWin('menu'); else if (win) closeWin(); else openWin('menu'); return use(); }
+  if (win === 'hold' && a === 'interact' && !mod) { if (!e.repeat) padConfirm(); return use(); }
   if (win && (typing || e.repeat || mod || k === 'Tab')) return true; if (e.repeat || mod) return blocking();
   if (['map', 'cases', 'codex', 'menu', 'fly'].includes(a)) { onAct(a); return use(); } return blocking();
 }
@@ -827,13 +831,33 @@ function wireEvents() {
   events.on('stamp', (d) => { const p = typeof d === 'string' ? placeById(d) : d; toast(`納経帳に朱印を受けた${p && p.name ? ' ― ' + p.name : ''}`, 'good'); });
 }
 
+// ───────── 手に取った品（中身は hold.js が作る）
+let holdCtl = null;
+const holdUI = { open() { D.backdrop.hidden = true; D.winHost.append(holdCtl.el); } };
+// ───────── 味くらべ帳
+const ajiUI = {
+  key: null,
+  paint(cx) {
+    const [c1, c2] = cx.cols(2), T = Object.entries(state.tasted || {}).map(([k, r]) => ({ ...record(r), key: k })).filter((r) => r.f), bag = (state.bag || []).filter((q) => foodById[q.id]), gd = Object.entries(state.goods || {}).filter(([id, n]) => n > 0 && goodById[id]);
+    if (bag.length) { c1.append(h('h3', 'kii-aji-h', '包みの中（まだ食べていない）')); const l = h('ul', 'kii-list'); bag.forEach((q) => l.append(cx.item(foodById[q.id].name, `${q.place}　${q.shop}　取り出して食べる`, false, () => act('eatBag', state.bag.indexOf(q))))); c1.append(l); }
+    if (!T.length) c1.append(h('p', 'kii-dim', 'まだ何も味わっていない。店ののれんをくぐり、品を手に取って食べると、ここに味が書き留められる。'));
+    if (!T.some((r) => r.key === this.key)) this.key = (T.slice().sort((a, b) => b.at - a.at)[0] || {}).key; const kinds = [...new Set(T.map((r) => r.f.kind))];
+    for (const k of kinds) { const all = FOODS.filter((f) => f.kind === k).length, l = T.filter((r) => r.f.kind === k).sort((a, b) => b.at - a.at); c1.append(h('h3', 'kii-aji-h', FOODKIND[k], h('small', null, `${new Set(l.map((r) => r.id)).size} / ${all}種`))); const ul = h('ul', 'kii-list'); for (const r of l) ul.append(cx.item(r.f.name, `${r.place}　${r.shop}`, r.key === this.key, () => { this.key = r.key; cx.render(); })); c1.append(ul); }
+    if (gd.length) { c1.append(h('h3', 'kii-aji-h', '買った土産'), h('ul', 'kii-aji-goods', ...gd.map(([id, n]) => h('li', null, `${goodById[id].name}${n > 1 ? `　${n}つ` : ''}`)))); }
+    const read = h('div', 'kii-read'); c2.append(read); const r = T.find((q) => q.key === this.key); if (!r) return; const o = T.filter((q) => q.key !== r.key && q.f.kind === r.f.kind).sort((a, b) => b.at - a.at);
+    read.append(h('h3', null, r.f.name), h('p', 'meta', `${FOODKIND[r.f.kind]}　${r.place}　${r.shop}　${r.p}文`), tasteBars(r.t), h('p', null, `歯ざわり　${r.f.teeth}`), h('p', null, r.f.look), h('p', null, r.f.bites[1] || r.f.bites[0]), r.tw ? h('p', 'kii-hold-tw', `店の者いわく「${r.tw}」`) : null, h('p', 'kii-hold-note', r.f.note)); if (r.f.e) read.append(h('p', 'kii-hold-est', 'この土地の名物だが、当時この形で店に並んだかは推し量り。'));
+    read.append(h('h4', null, '食べくらべ')); if (!o.length) read.append(h('p', 'kii-dim', `くらべる相手がまだ無い。よその土地の${FOODKIND[r.f.kind]}も味わってみよう。`)); for (const q of o.slice(0, 6)) read.append(h('p', 'kii-hold-cmp', compare(r, q)));
+  },
+};
+
 // ───────── 公開する口
 let wired = false, promptNow = null;
 export const ui = {
-  init(g) { G = g || {}; ensureDom(); if (!wired) { wired = true; wireEvents(); } lastBlock = blocking(); if (D) D.hud.hidden = loadingOn || titleOn || introOn; act('onBlock', lastBlock); },
+  init(g) { G = g || {}; ensureDom(); if (!wired) { wired = true; wireEvents(); } lastBlock = blocking(); if (D) D.hud.hidden = loadingOn || titleOn || introOn || win === 'hold'; act('onBlock', lastBlock); },
   setLoading, hideLoading, showTitle,
   update(dt, hud) { if (!D || !hud) return; lastHud = hud; if (!D.hud.hidden) updateHud(hud); },
   prompt(text) { ensureDom(); promptNow = text; if (!text) { D.prompt.hidden = true; cache.prompt = null; return; } const key = input.device === 'touch' ? '触' : input.label('interact'), s = key + '|' + text; if (cache.prompt !== s) { cache.prompt = s; D.promptKey.textContent = key; D.promptText.textContent = text; } D.prompt.hidden = false; },
+  hold(ctl) { if (blocking()) return false; holdCtl = ctl; openWin('hold'); if (win !== 'hold') { holdCtl = null; return false; } const b = ctl.act.firstChild; if (b) b.focus({ preventScroll: true }); return true; }, closeHold() { if (win === 'hold') closeWin(); },
   toast, banner, dialogue, showEntry, openCases,
   toggleMap() { toggleWin('map'); }, toggleCodex() { toggleWin('codex'); }, toggleMenu() { toggleWin('menu'); },
   openMenu() { if (!blocking()) openWin('menu'); },

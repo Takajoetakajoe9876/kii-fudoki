@@ -43,19 +43,23 @@ export const ST = {
   machiya(b, r, o = {}) {
     const w = o.w || KEN * (3 + Math.floor(r() * 1.6)), d = o.d || KEN * 5 + r() * 2, y0 = 0.16, h1 = 2.5, two = o.two ?? r() < 0.65, h2 = two ? (o.tall ? 2.2 : 1.35) : 0;
     const q = (Math.abs(w * 73.13 + d * 131.7) % 1), wall = o.wall || (q < 0.45 ? 'wood' : q < 0.75 ? 'woodGrey' : 'yaki'), up = o.wall2 || ((q * 7.7) % 1 < 0.62 ? 'plaster' : 'earth');
-    footing(b, w, d, y0, 'stoneFlat'); b.box(wall, 0, y0, 0, w, h1, d);
+    footing(b, w, d, y0, 'stoneFlat'); const shop = o.shop ? SHOPS[o.shop] : null, ox = -w * 0.14, ow = w * 0.56, kw = (w - ow) * 0.72, kx = w / 2 - (w - ow) * 0.3 - 0.1;
+    if (!shop) b.box(wall, 0, y0, 0, w, h1, d); else { // 商いの家は、戸口と格子窓を本当に開けておく（中は shops.js が、近づいたときに建てる）
+      b.box(wall, 0, y0, 0, w, h1, d, 0, 0, 62); const z = -d / 2, F = (a, c, y, h) => b.panel(wall, (a + c) / 2, y0 + y, z, c - a, h), xr = ox + ow / 2, k0 = kx - kw / 2, k1 = Math.min(w / 2 - 0.06, kx + kw / 2);
+      F(-w / 2, ox - ow / 2, 0, 1.95); F(xr, k0, 0, 1.95); F(k0, k1, 0, 0.45); F(k0, k1, 1.9, 0.05); F(k1, w / 2, 0, 1.95); F(-w / 2, w / 2, 1.95, h1 - 1.95);
+    }
     if (two) { b.box(up, 0, y0 + h1, 0, w, h2, d); if (o.tall) b.panel('shoji', 0, y0 + h1 + 0.3, -d / 2 - 0.03, w * 0.7, h2 - 0.6); else b.koshi(0, y0 + h1 + 0.36, -d / 2 - 0.04, w * 0.66, h2 - 0.66, (q * 3.3) % 1 < 0.55 ? { mat: up, gap: 0.13, bw: 0.06, bd: 0.07, rails: [] } : { gap: 0.11 }); if (o.tall) { b.box('woodH', 0, y0 + h1 - 0.05, -d / 2 - 0.45, w, 0.08, 0.9); for (let i = 0; i <= 6; i++) b.box('beam', -w / 2 + (w * i) / 6, y0 + h1, -d / 2 - 0.86, 0.06, 0.7, 0.06); b.box('beam', 0, y0 + h1 + 0.66, -d / 2 - 0.86, w, 0.07, 0.07); } }
     posts(b, w, d, y0, h1 + h2, 0.15, w);
-    const shop = o.shop ? SHOPS[o.shop] : null; const ox = -w * 0.14, ow = w * 0.56;
-    b.panel('dark', ox, y0, -d / 2 - 0.03, ow, 1.95); { const kw = (w - ow) * 0.72, kx = w / 2 - (w - ow) * 0.3 - 0.1; b.koshi(kx, y0 + 0.45, -d / 2 - 0.09, kw, 1.45, { back: 'dark' }); b.box('stoneFlat', kx, y0 - 0.1, -d / 2 - 0.1, kw + 0.1, 0.42, 0.2); }
+    b.panel('dark', ox, y0, -d / 2 - 0.03, ow, 1.95); { b.koshi(kx, y0 + 0.45, -d / 2 - 0.09, kw, 1.45, { back: 'dark' }); b.box('stoneFlat', kx, y0 - 0.1, -d / 2 - 0.1, kw + 0.1, 0.42, 0.2); }
     b.shed('kawara', 0, y0 + 2.15, -d / 2 - 0.6, w + 0.3, 1.2, 0.38);
     const text = o.sign || (shop && shop[0]);
     if (text) { b.noren(signMat(text.length > 3 ? text.slice(0, 3) : text, 'noren').name, ox, y0 + 1.16, -d / 2 - 0.2, Math.min(ow * 0.96, 2.3), 0.84, 3, w); b.panel(signMat(text, 'board').name, w / 2 - 0.2, y0 + 1.5, -d / 2 - 1.5, 0.42, 1.25, 1, true); b.beam('beam', [w / 2 - 0.2, y0 + 2.78, -d / 2], [w / 2 - 0.2, y0 + 2.78, -d / 2 - 1.8], 0.07); }
     else if ((q * 5.1) % 1 < 0.5) b.noren(signMat('', 'noren').name, ox, y0 + 1.2, -d / 2 - 0.2, 1.5, 0.8, 3, w); else { b.panel('sudare', ox, y0 + 0.9, -d / 2 - 0.16, ow * 0.9, 1.05); b.beam('bamboo', [ox - ow * 0.46, y0 + 0.9, -d / 2 - 0.17], [ox + ow * 0.46, y0 + 0.9, -d / 2 - 0.17], 0.045); }
-    if (shop) { // 店先の床几に品物を並べる
-      b.box('woodH', ox, 0.42, -d / 2 - 0.75, ow * 0.9, 0.07, 0.95); for (const sx of [-1, 1]) for (const sz of [-0.4, 0.4]) b.box('beam', ox + sx * ow * 0.4, 0, -d / 2 - 0.75 + sz, 0.07, 0.42, 0.07);
-      b.platform(ox, -d / 2 - 0.75, ow * 0.9, 0.95, 0.49);
-      shop[1].forEach((g, i) => b.prop(g, ox + (i - (shop[1].length - 1) / 2) * (ow * 0.8 / Math.max(1, shop[1].length)), 0.5, -d / 2 - 0.72 + (r() - 0.5) * 0.3, r() * 6));
+    if (shop) { // 店先の床几に品物を並べる。右は戸口へ通るために空けておく
+      const sw = ow * 0.46, sx0 = ox - ow * 0.45 + sw / 2, big = { bale: 1, barrel: 1, crate: 1, tub: 1, fishbox: 1, mikanbox: 1, charcoal: 1 }, n = Math.min(shop[1].length, shop[1].some((g) => big[g]) ? 2 : 3);
+      b.box('woodH', sx0, 0.42, -d / 2 - 0.75, sw, 0.07, 0.95); for (const sx of [-1, 1]) for (const sz of [-0.4, 0.4]) b.box('beam', sx0 + sx * sw * 0.44, 0, -d / 2 - 0.75 + sz, 0.07, 0.42, 0.07);
+      b.platform(sx0, -d / 2 - 0.75, sw, 0.95, 0.49);
+      shop[1].forEach((g, i) => { const a = r(), c = r(); if (i < n) b.prop(g, sx0 + (i - (n - 1) / 2) * (sw * 0.9 / n), 0.5, -d / 2 - 0.72 + (a - 0.5) * 0.3, c * 6); });
       b.poi('shop', ox, -d / 2 - 1.9, { shop: o.shop, text });
     }
     b.gable('kawara', 0, y0 + h1 + h2, 0, w, d, d * 0.22, 0.45, 0.14, two ? up : wall, 0.12);
@@ -65,7 +69,11 @@ export const ST = {
     b.box('beam', 0, y0 + 1.95, -d / 2 - 0.05, w, 0.14, 0.14); b.box('beam', 0, y0, -d / 2 - 0.04, w, 0.1, 0.14); b.box('stoneFlat', 0, -0.3, -d / 2 - 0.7, w, 0.38, 0.9);
     // 天水桶と手桶
     if (r() < 0.6) { const tx = -w / 2 + 0.5; b.prop('barrel', tx, 0, -d / 2 - 0.55); b.prop('bucket', tx, 0.95, -d / 2 - 0.55); }
-    b.solid(0, 0, w, d, -1, 8, 'wood'); b.poi('door', ox, -d / 2 - 1.0, { home: true }); if (shop || q < 0.5) b.light(ox, 1.7, -d / 2 - 0.8, 0xffb070, 0.8);
+    if (!shop) b.solid(0, 0, w, d, -1, 8, 'wood'); else {
+      const T = 0.2, xl = ox - ow / 2, xr = ox + ow / 2, wall1 = (x0, x1, z0, z1, a = -1, c = 8) => b.solid((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, a, c, 'wood'); wall1(-w / 2, w / 2, d / 2 - T, d / 2); wall1(-w / 2, -w / 2 + T, -d / 2, d / 2); wall1(w / 2 - T, w / 2, -d / 2, d / 2);
+      wall1(-w / 2, xl, -d / 2, -d / 2 + T); wall1(xr, w / 2, -d / 2, -d / 2 + T); wall1(-w / 2, w / 2, -d / 2, d / 2, y0 + 2.45, 8); wall1(xl, xr, -d / 2, -d / 2 + T); const door = b.solids[b.solids.length - 1];
+      b.platform(0, 0, w - 0.1, d, y0 + 0.015); b.poi('room', 0, 0, { shop: o.shop, text, w, d, y0, ox, ow, kx, kw, wall, door }); }
+    b.poi('door', ox, -d / 2 - 1.0, { home: true }); if (shop || q < 0.5) b.light(ox, 1.7, -d / 2 - 0.8, 0xffb070, 0.8);
     return { w, d };
   },
   // ── 土蔵

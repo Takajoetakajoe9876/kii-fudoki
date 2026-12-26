@@ -233,6 +233,19 @@ function shatter(mat, x, y, z, size = 1) {
   }
 }
 
+// 食べる・飲む・嗅ぐ・包む
+function munch(kind, x, y, z, g = 1) {
+  const b = bus({ x, y, z, range: 20, rev: 0.03, gain: 0.55 * g, dur: 1.4, key: 'munch', gap: 0.05 }); if (!b) return; const t = ctx.currentTime + 0.002;
+  if (kind === 'drink') { for (let i = 0; i < 3; i++) { const q = t + i * 0.26 + rnd(0, 0.03); nz(b, q, 0.13, 0.35, 'bandpass', 1500, 1.2, 2600, 0.03); tone(b, q + 0.14, rnd(190, 240), 0.5, 0.07, 'sine', 0.012, 110); } }
+  else if (kind === 'slurp') { nz(b, t, 0.5, 0.5, 'bandpass', 1300, 1.6, 3400, 0.08); grains(b, t, 26, 0.55, 900, 3200, 0.008, 0.03, 0.4); for (let i = 0; i < 3; i++) nz(b, t + 0.68 + i * 0.2, 0.06, 0.4, 'lowpass', 700, 0.8, 0, 0.012); }
+  else if (kind === 'crisp') for (let i = 0; i < 4; i++) { const q = t + i * 0.21; nz(b, q, 0.03, 0.8, 'bandpass', rnd(1700, 2600), 1.2); grains(b, q, 9, 0.09, 1800, 6000, 0.004, 0.014, 0.6); }
+  else if (kind === 'soft') for (let i = 0; i < 4; i++) { const q = t + i * 0.23; nz(b, q, 0.075, 0.55, 'lowpass', rnd(480, 800), 0.9, 300, 0.018); nz(b, q + 0.05, 0.03, 0.16, 'bandpass', rnd(1500, 2300), 2.5); }
+  else if (kind === 'sniff') for (let i = 0; i < 2; i++) nz(b, t + i * 0.4, 0.28, 0.28, 'bandpass', 2100, 0.9, 3300, 0.1);
+  else if (kind === 'leaf') { nz(b, t, 0.3, 0.3, 'bandpass', 3400, 0.7, 5200, 0.05); grains(b, t, 24, 0.5, 2400, 8000, 0.004, 0.016, 0.45); }
+  else if (kind === 'cup') { tone(b, t, 900, 0.18, 0.09); nz(b, t, 0.03, 0.3, 'bandpass', 2300, 1); }
+  else nz(b, t, 0.09, 0.4, 'lowpass', 900, 0.7, 0, 0.02);
+}
+
 function splash(strength, x, y, z) {
   const s = clamp(strength ?? 0.5, 0.05, 1);
   const b = bus({ x, y, z, range: 70, rev: 0.1, gain: 0.25 + 0.75 * s, dur: 1, key: 'splash', gap: 0.05 });
@@ -661,7 +674,7 @@ export const audio = {
   shatter: safe(shatter),
   footstep: safe(footstep),
   bell: safe(bell),
-  splash: safe(splash),
+  splash: safe(splash), munch: safe(munch),
   whoosh: safe(whoosh),
   thunder: safe(thunder),
   setAmbience(o) { try { setAmbience(o); } catch (e) { /* 無視 */ } },

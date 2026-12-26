@@ -174,6 +174,8 @@ function chooseLot(ctx, zone, pref) {
   const p = ctx.place, r = ctx.r, t = p.t; const q = r();
   const shop = () => pref[Math.floor(r() * pref.length)];
   if (zone === 0) { // 中心
+    // 名物で知られた町には、その商いの店が少なくとも二軒は開いている
+    if (SHOP_PREF[p.id]) { ctx.lotN = (ctx.lotN || 0) + 1; if ((ctx.shopN || 0) < 2 && ctx.lotN % 2 === 0 && t !== 'castle') return ['machiya', { shop: pref[(ctx.shopN || 0) % pref.length], two: t !== 'village' && r() < 0.6 }]; }
     if (t === 'castle') return q < 0.62 ? ['machiya', { two: true, shop: shop() }] : q < 0.78 ? ['kura', {}] : q < 0.86 ? ['hatago', { name: INN_NAMES[Math.floor(r() * INN_NAMES.length)] }] : ['machiya', { two: r() < 0.6 }];
     if (t === 'post' || t === 'onsen') return q < 0.36 ? ['hatago', { name: INN_NAMES[Math.floor(r() * INN_NAMES.length)] }] : q < 0.72 ? ['machiya', { shop: shop() }] : q < 0.82 ? ['chaya', {}] : q < 0.9 ? ['kura', {}] : ['machiya', {}];
     if (t === 'port') return q < 0.45 ? ['machiya', { shop: shop(), two: r() < 0.4 }] : q < 0.6 ? ['kura', {}] : q < 0.7 ? ['hatago', { name: INN_NAMES[Math.floor(r() * INN_NAMES.length)] }] : ['minka', { roof: 'board' }];
@@ -204,7 +206,7 @@ function lineLots(ctx, pts, width, pref, dense) {
       HF.sample(x, z); const clearRoad = HF.S.roadD > Math.min(w, d) * 0.5 + 0.6 && ctx.offRoad(x, z, rot, w, d);
       if (clearRoad && ctx.ok(x, z, rad, 'nofree') && ctx.freeRect(x, z, rot, w + 0.25, d + (kind === 'chaya' ? 3 : 1.4))) {
         ctx.claimRect(x, z, rot, w + 0.25, d + (kind === 'chaya' ? 3 : 1.4));
-        ctx.at(x, z, rot, (b, rr) => { ST[kind](b, rr, { ...o, w, d }); });
+        if (o.shop && zone === 0) ctx.shopN = (ctx.shopN || 0) + 1; ctx.at(x, z, rot, (b, rr) => { ST[kind](b, rr, { ...o, w, d }); });
         if (kind === 'minka' && r() < 0.5) { const bx = x + nx * (d / 2 + 4) + q.dx * 3, bz = z + nz * (d / 2 + 4) + q.dz * 3; if (ctx.ok(bx, bz, 2.5)) { ctx.claim(bx, bz, 2.5); ctx.at(bx, bz, faceRot(-nx, -nz) + (r() - 0.5), (b, rr) => (r() < 0.5 ? ST.hasa(b, rr, { len: 5 }) : ST.koya(b, rr, {}))); } }
         if (kind === 'hatago' || (kind === 'machiya' && o.shop)) ctx.spots.push({ x: q.x + nx * (width / 2 + 0.2), z: q.z + nz * (width / 2 + 0.2), tag: kind });
         s += w + (kind === 'minka' ? 3 + r() * (dense ? 5 : 12) : 0.3 + r() * 0.9);

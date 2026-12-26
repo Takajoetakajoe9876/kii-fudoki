@@ -17,13 +17,14 @@ export class Turf {
     this.mat = patch(new THREE.MeshStandardMaterial({ roughness: 0.82, envMapIntensity: 0.7, side: THREE.DoubleSide }), 'turf', (sh) => {
       Object.assign(sh.uniforms, this.u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-uniform sampler2D tMap; uniform vec4 uC; uniform vec3 uPl; uniform float uTime; uniform vec4 uWind; varying vec3 vTc; varying float vT;
+uniform sampler2D tMap; uniform vec4 uRm; uniform vec3 uRh; uniform vec4 uC; uniform vec3 uPl; uniform float uTime; uniform vec4 uWind; varying vec3 vTc; varying float vT;
 float th( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
 vec4 tm( ivec2 c ) { return texelFetch( tMap, ivec2( c.x & ${N - 1}, c.y & ${N - 1} ), 0 ); }
 vec4 tb( vec2 w ) { vec2 g = w / ${STEP.toFixed(2)}; ivec2 i = ivec2( floor( g ) ); vec2 f = fract( g ); return mix( mix( tm( i ), tm( i + ivec2( 1, 0 ) ), f.x ), mix( tm( i + ivec2( 0, 1 ) ), tm( i + ivec2( 1, 1 ) ), f.x ), f.y ); }`)
         .replace('#include <beginnormal_vertex>', `int gn = int( uC.z ); vec2 gc = uC.xy + vec2( float( gl_InstanceID % gn ), float( gl_InstanceID / gn ) ) - floor( uC.z * 0.5 ); float bi = position.z, h1 = th( gc + bi * 17.3 ), h2 = th( gc.yx + bi * 7.1 + 3.0 ), h3 = th( gc * 1.7 + bi * 31.0 );
   vec2 wp = ( gc + vec2( h1, h2 ) * 1.25 ) * uC.w; vec4 mp = tb( wp ); float rad = uC.z * uC.w * 0.5, ds = distance( wp, uPl.xz ), fd = 1.0 - smoothstep( rad * 0.45, rad * 0.98, ds + h1 * 1.5 );
   float pt = th( floor( wp * 0.7 ) ) * 0.35 + 0.75; float hh = ( 0.07 + 0.20 * h3 * h3 * h3 + 0.07 * h1 ) * pt * fd * ( 0.6 + 0.4 * mp.y ) * step( h2 * 0.98 + 0.01, mp.y * 1.35 );
+  { vec2 e = wp - uRm.xy; if ( mp.x < uRh.z && abs( e.x * uRm.z - e.y * uRm.w ) < uRh.x + 0.1 && abs( e.x * uRm.w + e.y * uRm.z ) < uRh.y + 0.1 ) hh = 0.0; }
   float an = h3 * 6.2832 + h1 * 3.0; vec2 dr = vec2( cos( an ), sin( an ) ); float t = position.y, wd = ( 0.0055 + 0.0045 * h2 ) * ( 1.0 + ds * 0.11 ) * ( 1.0 - t * t * 0.92 );
   float gu = sin( uTime * 1.7 + wp.x * 0.45 + wp.y * 0.6 ) * 0.5 + sin( uTime * 3.7 + wp.x * 1.4 + h1 * 6.0 ) * 0.22; vec2 bend = dr * ( 0.35 + 0.6 * h2 ) + uWind.xy * uWind.z * ( 0.25 + gu * 0.45 );
   vec2 aw = wp - uPl.xz; float pr = ( 1.0 - smoothstep( 0.12, 0.55, length( aw ) ) ); bend += aw / max( length( aw ), 0.05 ) * pr * 2.2; float hv = hh * ( 1.0 - 0.6 * pr );

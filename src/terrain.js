@@ -49,11 +49,12 @@ export class Terrain {
         .replace('#include <common>', `#include <common>
 varying vec4 vMask; varying vec3 vWPos; varying vec3 vWN;
 uniform sampler2D tGrass, tGrassN, tRock, tRockN, tSoil, tSoilN, tGravel, tGravelN, tForest, tNoise, tCanopy, tCanopyN;
-uniform vec4 uSeason; uniform float uWet; uniform float uSnow; uniform vec2 uTreeFade; uniform vec3 uTer[3];
+uniform vec4 uSeason; uniform float uWet; uniform float uSnow; uniform vec2 uTreeFade; uniform vec3 uTer[3]; uniform vec4 uRm; uniform vec3 uRh;
 float kiiPaddyWater = 0.0; vec3 kiiN = vec3( 0.0, 1.0, 0.0 ); float kiiRough = 0.95;
 // 同じ絵を向きと大きさを変えて重ね、繰り返しを隠す
 vec3 kT( sampler2D s, vec2 p, float k ) { return mix( texture2D( s, p ).rgb, texture2D( s, vec2( p.y * 0.41 - p.x * 0.23, p.x * 0.41 + p.y * 0.23 ) + 0.37 ).rgb, k ); }`)
         .replace('#include <map_fragment>', `
+  { vec2 e = vWPos.xz - uRm.xy; if ( vWPos.y < uRh.z && abs( e.x * uRm.z - e.y * uRm.w ) < uRh.x && abs( e.x * uRm.w + e.y * uRm.z ) < uRh.y ) discard; }
   vec2 tuv = vWPos.xz; vec3 wn = normalize( vWN ); float slope = 1.0 - wn.y;
   float dist = length( vWPos - cameraPosition );
   vec4 nzA = texture2D( tNoise, tuv * 0.0021 ); vec4 nzB = texture2D( tNoise, tuv * 0.037 );

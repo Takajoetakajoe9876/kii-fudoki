@@ -12,6 +12,9 @@ import { CaseMarks } from './cases_world.js';
 import { converse } from './lives.js';
 import { input } from './input.js';
 import { Kago } from './kago.js';
+import { Shops } from './shops.js';
+import { Hold } from './hold.js';
+import { foodById, EATERY } from './meibutsu.js';
 import * as THREE from '../lib/three.module.min.js';
 
 const PRICE = { box: 48, jar: 64, bowl: 24, cloth: 180, bale: 400, sack: 90, barrel: 300, tokkuri: 32, tub: 60, fishbox: 40, basket: 28, veg: 8, kettle: 160, charcoal: 70, kasa: 40, waraji: 16, mikanbox: 60, crate: 80, broom: 20, bucket: 36 };
@@ -19,14 +22,16 @@ const FEATNAME = { ridge: '尾根道', valley: '谷の道', pass: '峠', coast: 
 export class Game {
   constructor(o) { Object.assign(this, o); this.place = null; this.cur = null; this.t = 0; this.saveT = 0; this.warn = 0; this.wasNight = this.env.isNight; this.fade = document.getElementById('fade');
     this.props.onBreak = (i) => this.broke(i); this.props.onImpact = (x, y, z, l) => { if (l > 0.35) this.npcs.react({ type: 'noise', x, z, loud: l }); this.fx.puff(x, y + 0.1, z, 'dust'); };
-    this.player.onAct = (a) => this.act(a); this.kago = new Kago(this); this.snow = new Snowfall(this.env.scene); Snowfall.eye = this.player.camera.position;
+    this.player.onAct = (a) => this.act(a); this.kago = new Kago(this); this.shops = new Shops(this); this.hold = new Hold(this); this.snow = new Snowfall(this.env.scene); Snowfall.eye = this.player.camera.position;
     this.marks = new CaseMarks(this.env.scene, this.sites); this.npcs.castSpot = (q) => this.marks.personSpot(q, q); CASES.initCases({ ui, audio, env: this.env, addMoney, save });
     this.env.onThunder = () => audio.thunder(0.5 + Math.random() * 0.5);
   }
   // ── 目の前にある「できること」
   find() {
     const P = this.player, p = P.pos, dx = Math.sin(P.yaw), dz = Math.cos(P.yaw); if (this.kago.riding) return this.kago.prompt(); if (this.props.carried) return { text: input.device === 'touch' ? '置く　（「打つ」で投げる）' : `置く　（${input.label('strike')} で投げる）`, fn: () => this.props.drop() };
+    if (this.shops.inside) return this.shops.prompt();
     const cl = this.marks.near(p, dx, dz); if (cl) return { text: `あらためる ― ${cl.clue.name}`, fn: () => CASES.examine(cl.case, cl.clue) };
+    const dr = this.shops.doorway(p, dx, dz); if (dr) return this.poi(dr);
     const n = this.npcs.target(p, dx, dz, 2.3); if (n) return { text: `${n.roleLabel || n.name}と話す`, fn: () => this.talk(n) };
     const cp = this.castNear(p); if (cp) return { text: `${cp.name}に話しかける`, fn: () => CASES.talk(cp) };
     const kg = this.kago.near(p, dx, dz); if (kg) return kg;
@@ -38,8 +43,8 @@ export class Game {
     const d = q.data || {}; switch (q.kind) {
       case 'survey': { const k = d.key || (d.r ? 'r:' + d.r : 'f:' + d.f); if (state.surveyed[k]) return null; return { pri: 1.2, text: d.key ? `調べる ― ${d.title}` : d.r ? `道標を読む ― ${world.routeById[d.r]?.name || ''}` : `調べる ― ${FEATNAME[d.f] || 'いわれ'}`, fn: () => this.survey(k) }; }
       case 'inn': return { text: `${d.name}に泊まる`, fn: () => this.inn(d.name) };
-      case 'shop': return { text: `${SHOPS[d.shop]?.[0] || d.text}の店をのぞく`, fn: () => this.shop(d) };
-      case 'chaya': return { text: '茶を頼む（六文）', fn: () => this.chaya() };
+      case 'shop': return { text: `${SHOPS[d.shop]?.[0] || d.text}の店に入る`, fn: () => { const h = this.env.time; if (h < 5.5 || h > 19.5) { ui.toast('戸が閉まっている。朝になれば開く'); return; } if (this.shops.enterable(d)) this.shops.enter(); else this.shop(d); } };
+      case 'chaya': return { text: '茶屋で休む', fn: () => this.chaya(q) };
       case 'bench': return { text: '床几に腰をおろす', fn: () => { this.player.sitting = true; this.player.vel.set(0, 0, 0); } };
       case 'altar': return { text: '参る', fn: () => this.pray(d, s) };
       case 'well': case 'water': return { text: '水を飲む', fn: () => { audio.splash(q.x, q.y, q.z, 0.4); this.player.stamina = 1; ui.toast('冷たい水で息がととのった'); if (q.kind === 'well') this.survey('f:ido', true); } };
@@ -66,7 +71,7 @@ export class Game {
   act(a) {
     if (a === 'interact') this.interact(); else if (a === 'sense') this.attend(); else if (this.kago.riding) { if (a === 'crouch') { if (this.kago.R.done) this.kago.alight(true); else this.kago.menu(); } else if (a === 'view' || a === 'quick') this.kago.toggleView(); else if (a === 'lantern') this.kago.toggleLantern(); return; }
     else if (a === 'strike' || a === 'quick') this.strike(); else if (a === 'crouch') { const P = this.player; if (!P.swimming) { P.crouch = !P.crouch; P.sitting = false; input.stopRun(); } } else if (a === 'call') this.kago.call(); else if (a === 'lantern') { this.player.lantern = !this.player.lantern; audio.ui('select'); } else if (a === 'view') this.player.recenter();
-    else if (a === 'drop') { if (this.props.carried) this.props.drop(); } else if (a === 'eat') { if (state.inv.onigiri > 0) { state.inv.onigiri--; this.player.stamina = 1; ui.toast(`握り飯を食べた（残り ${state.inv.onigiri}）`); } else ui.toast('握り飯が無い。茶屋か飯屋で買える', 'bad'); }
+    else if (a === 'drop') { if (this.props.carried) this.props.drop(); } else if (a === 'eat') { if (state.bag && state.bag.length) this.bagMenu(); else if (state.inv.onigiri > 0) { state.inv.onigiri--; this.player.stamina = 1; ui.toast(`握り飯を食べた（残り ${state.inv.onigiri}）`); } else ui.toast('握り飯が無い。茶屋か飯屋で買える', 'bad'); }
   }
   strike() {
     const P = this.player; if (P.swing > 0 || this.kago.riding) return; if (this.props.carried) { this.props.throwCarried(Math.sin(P.cy), Math.cos(P.cy), 0.5 + Math.min(1, P.speed / 6)); audio.whoosh(0.7); return; }
@@ -96,11 +101,16 @@ export class Game {
   // ── 宿と店
   pass(h, then) { this.fade.style.opacity = 1; this.busy = true; setTimeout(() => { this.env.time += h; while (this.env.time >= 24) { this.env.time -= 24; this.env.day++; if (this.env.day % 2 === 0) this.env.month = (this.env.month + 1) % 12; } if (then) then(); setTimeout(() => { this.fade.style.opacity = 0; this.busy = false; }, 350); }, 900); }
   inn(name) { const why = LORE.FEATURE_WHY.hatago; ui.dialogue({ name, role: '旅籠', text: 'お疲れでございましょう。足をすすいで、お上がりなさいませ。', options: [{ label: '泊まる（二食付き二百文）', fn: () => { if (this.pay(200)) this.pass((30.5 - this.env.time) % 24, () => { this.player.stamina = 1; state.inv.onigiri += 1; ui.toast('夜が明けた。宿の者が握り飯を持たせてくれた', 'good'); save(); }); } }, { label: '木賃で泊まる（四十八文）', fn: () => { if (this.pay(48)) this.pass((30 - this.env.time + 24) % 24, () => { this.player.stamina = 1; ui.toast('相部屋で夜を明かした'); save(); }); } }, ...(why && !state.surveyed['f:hatago'] ? [{ label: 'なぜここに宿があるのか尋ねる', fn: () => this.survey('f:hatago') }] : []), { label: 'やめておく' }] }); }
-  chaya() { if (!this.pay(6)) return; this.player.stamina = 1; audio.impact('ceramic', 0.15, this.player.pos.x, this.player.pos.y + 0.6, this.player.pos.z, 0.3); const T = LORE.PLACE_LORE[this.place?.id]?.talk || LORE.TALK.chaya || ['お疲れさんやのう。']; ui.dialogue({ name: '茶屋の女', role: '茶屋', text: T[Math.floor(Math.random() * T.length)], options: [{ label: '握り飯を包んでもらう（十二文）', fn: () => { if (this.pay(12)) { state.inv.onigiri++; ui.toast(`握り飯を受け取った（${state.inv.onigiri}つ）`); } } }, ...(state.surveyed['f:chaya'] ? [] : [{ label: 'なぜここで茶屋を開いたのか尋ねる', fn: () => this.survey('f:chaya') }]), { label: '礼を言って立つ' }] }); }
-  shop(d) { const S = SHOPS[d.shop]; if (!S) return; const h = this.env.time; if (h < 5.5 || h > 19.5) { ui.toast('戸が閉まっている。朝になれば開く'); return; } const goods = LORE.PLACE_LORE[this.place?.id]?.goods || []; const eat = ['meshi', 'udon', 'mochi', 'mikan'].includes(d.shop); const o = [];
+  // 品書きから頼む。頼んだ物は手元に出てくる
+  order(st) { const o = st.foods.slice(0, 7).map((f) => ({ label: `${f.f.name}（${f.p}文）`, fn: () => setTimeout(() => this.hold.open({ ...f, kind: 'food', id: f.f.id, name: f.f.name, place: st.place, shop: st.name, type: st.type }), 60) })); ui.dialogue({ name: st.name, role: st.place, text: st.foods[0] ? `何にしまひょ。${st.foods[0].f.name}が、よう出ますで。` : '何にしまひょ。', options: [...o, { label: 'やめておく' }] }); }
+  // 包みの食べ物
+  bagMenu() { const l = state.bag.slice(-6).reverse(); ui.dialogue({ name: '包み', role: '', text: 'どれを食べよう。', options: [...l.map((q) => ({ label: `${foodById[q.id].name}（${q.place}）`, fn: () => setTimeout(() => this.eatBag(state.bag.indexOf(q)), 60) })), ...(state.inv.onigiri > 0 ? [{ label: `握り飯（残り ${state.inv.onigiri}）`, fn: () => { state.inv.onigiri--; this.player.stamina = 1; ui.toast(`握り飯を食べた（残り ${state.inv.onigiri}）`); } }] : []), { label: 'あとにする' }] }); }
+  eatBag(i) { const q = state.bag[i]; if (!q || this.kago.riding) { if (q) ui.toast('駕籠を降りてから食べよう', 'bad'); return; } ui.closeAll(); setTimeout(() => this.hold.open({ ...q, tw: q.tw ? { say: q.tw } : null, kind: 'food', name: foodById[q.id].name, own: true, src: q }), 60); }
+  chaya(q) { this.player.stamina = 1; const st = this.shops.stock('chaya', q); const T = LORE.PLACE_LORE[this.place?.id]?.talk || LORE.TALK.chaya || ['お疲れさんやのう。']; ui.dialogue({ name: '茶屋の女', role: '茶屋', text: T[Math.floor(Math.random() * T.length)], options: [{ label: `品書きを見る（${st.foods.slice(0, 2).map((f) => f.f.name).join('、')}…）`, fn: () => setTimeout(() => this.order(st), 60) }, { label: '握り飯を包んでもらう（十二文）', fn: () => { if (this.pay(12)) { state.inv.onigiri++; ui.toast(`握り飯を受け取った（${state.inv.onigiri}つ）`); } } }, ...(state.surveyed['f:chaya'] ? [] : [{ label: 'なぜここで茶屋を開いたのか尋ねる', fn: () => this.survey('f:chaya') }]), { label: '礼を言って立つ' }] }); }
+  shop(d, at) { const S = SHOPS[d.shop]; if (!S) return; const h = this.env.time; if (h < 5.5 || h > 19.5) { ui.toast('戸が閉まっている。朝になれば開く'); return; } const goods = LORE.PLACE_LORE[this.place?.id]?.goods || []; const eat = ['meshi', 'udon', 'mochi', 'mikan'].includes(d.shop); const o = []; if (at) { if (EATERY[d.shop]) o.push({ label: '品書きを見て頼む', fn: () => setTimeout(() => this.order(this.shops.cur.stock), 60) }); if (at.tip) o.push({ label: 'ここの品は、よそとどう違うのか尋ねる', fn: () => setTimeout(() => ui.dialogue({ name: at.name, role: this.place?.name || '', text: at.tip, options: [{ label: 'なるほど' }] }), 60) }); }
     if (eat) o.push({ label: '食べる物を買う（十六文）', fn: () => { if (this.pay(16)) { state.inv.onigiri++; ui.toast(`包みを受け取った（食べ物 ${state.inv.onigiri}つ）`); } } }); else { const g = S[1][0], c = PRICE[g] || 40; o.push({ label: `${S[0]}を土産に求める（${c}文）`, fn: () => { if (this.pay(c)) { state.rep += 0.5; state.inv[d.shop] = (state.inv[d.shop] || 0) + 1; ui.toast('荷に加えた。遠い町の問屋なら、もとより高く引き取る'); (state.bought || (state.bought = {}))[d.shop] = [this.player.pos.x, this.player.pos.z, c]; } } }); }
-    for (const k in state.bought || {}) { const b = state.bought[k]; if (!state.inv[k]) continue; const far = Math.hypot(b[0] - this.player.pos.x, b[1] - this.player.pos.z); if (far < 700) continue; const pr = Math.round(b[2] * Math.min(2.6, 1.15 + far / 4200)); o.push({ label: `${SHOPS[k][0]}を売る（${pr}文）`, fn: () => { state.inv[k]--; addMoney(pr); audio.ui('coin'); } }); if (o.length > 3) break; }
-    o.push({ label: '見るだけにする' }); ui.dialogue({ name: `${S[0]}屋`, role: this.place?.name || '', text: goods.length ? `いらっしゃいませ。この辺りの名物は、${goods.slice(0, 3).join('、')}でございます。` : 'いらっしゃいませ。ゆっくりご覧なされ。', options: o }); }
+    for (const k in state.bought || {}) { const b = state.bought[k]; if (!state.inv[k]) continue; const far = Math.hypot(b[0] - this.player.pos.x, b[1] - this.player.pos.z); if (far < 700) continue; const pr = Math.round(b[2] * Math.min(2.6, 1.15 + far / 4200)); o.push({ label: `${SHOPS[k][0]}を売る（${pr}文）`, fn: () => { state.inv[k]--; addMoney(pr); audio.ui('coin'); } }); if (o.length > 5) break; }
+    o.push({ label: '見るだけにする' }); ui.dialogue({ name: at ? at.name : `${S[0]}屋`, role: this.place?.name || '', text: goods.length ? `いらっしゃいませ。この辺りの名物は、${goods.slice(0, 3).join('、')}でございます。` : 'いらっしゃいませ。ゆっくりご覧なされ。', options: o }); }
   ferry(d) { if (d.river !== '宮川' && !this.pay(8)) return; this.pass(0.3, () => { this.player.place(d.to.x, d.to.z, Math.atan2(d.to.x - this.player.pos.x, d.to.z - this.player.pos.z)); this.sites.update(d.to.x, d.to.z, true); audio.splash(d.to.x, 0, d.to.z, 0.6); this.survey('f:ferry', true); }); }
   // ── 人と話す
   talk(n) {

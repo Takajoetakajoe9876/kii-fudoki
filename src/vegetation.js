@@ -158,10 +158,10 @@ export class Vegetation {
     const mk = (tex, cap, nv = 1) => {
       const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.4, alphaToCoverage: true, ...KEEP_A, roughness: 1, envMapIntensity: 0.8, side: THREE.DoubleSide, vertexColors: false });
       patch(m, 'tuft' + nv, (sh) => {
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec4 uWind;')
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec4 uWind, uRm; uniform vec3 uRh;')
           .replace('#include <begin_vertex>', `#include <begin_vertex>
   #ifdef USE_INSTANCING
-    vec3 ip = instanceMatrix[3].xyz; float sw = sin( uTime * 1.9 + ip.x * 0.7 + ip.z * 0.9 ) * 0.5 + sin( uTime * 4.1 + ip.x * 1.3 ) * 0.2;
+    vec3 ip = instanceMatrix[3].xyz; { vec4 iw = modelMatrix * vec4( ip, 1.0 ); vec2 e = iw.xz - uRm.xy; if ( iw.y < uRh.z && abs( e.x * uRm.z - e.y * uRm.w ) < uRh.x + 0.15 && abs( e.x * uRm.w + e.y * uRm.z ) < uRh.y + 0.15 ) transformed *= 0.0; } float sw = sin( uTime * 1.9 + ip.x * 0.7 + ip.z * 0.9 ) * 0.5 + sin( uTime * 4.1 + ip.x * 1.3 ) * 0.2;
     transformed.x += sw * uv.y * uv.y * 0.16 * uWind.z;
     #ifdef USE_MAP
     float vr = floor( fract( ip.x * 3.17 + ip.z * 1.73 ) * ${nv}.0 ); vMapUv.x = ( vr + 0.004 + vMapUv.x * 0.992 ) / ${nv}.0;

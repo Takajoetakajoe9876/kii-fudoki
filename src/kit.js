@@ -43,6 +43,8 @@ function def(name, tex, o = {}) {
     m.emissive = new THREE.Color(o.emissive); m.emissiveMap = tex || null; m.emissiveIntensity = o.emissiveIntensity ?? 1;
     patch(m, 'glow', (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= uNight;'); });
   } else if (T) weather(m, { red: name === 'vermilion', sat: { wood: 0.42, woodGrey: 0.3, woodH: 0.3, beam: 0.4, yaki: 0.6, stone: 0.35, stoneFlat: 0.45, namako: 0.4, earth: 0.42 }[name], edge: name === 'gravelW', wall: name === 'plaster' || name === 'earth' }); else patch(m, 'kit');
+  // 隣の家の軒が、入れる店の中へ突き出さないように切る
+  if (T && ['thatch', 'kawara', 'ishioki', 'kokera', 'hiwada'].includes(name)) patch(m, 'cut', (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uRm; uniform vec3 uRh;').replace('#include <map_fragment>', '{ vec2 e = vWp.xz - uRm.xy; if ( vWp.y < uRh.z && abs( e.x * uRm.z - e.y * uRm.w ) < uRh.x && abs( e.x * uRm.w + e.y * uRm.z ) < uRh.y ) discard; }\n#include <map_fragment>'); });
   m.name = name; M[name] = m; MAT_INFO[name] = { tile: P ? P[1] : o.tile || 2, sound: o.sound || 'wood', noShadow: !!o.noShadow, fit: P ? false : !!o.fit };
   return m;
 }
@@ -52,8 +54,9 @@ function room(m) {
   patch(m, 'room', (sh) => {
     sh.uniforms.tRw = { value: texFile('wood_c.jpg') }; sh.uniforms.tRs = { value: texFile('g_soil_c.jpg') }; sh.uniforms.tRe = { value: texFile('earth_c.jpg') };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRoom; varying vec4 vRoom; varying vec3 vRd; varying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoom = aRoom; vRd = ( modelMatrix * vec4( position, 1.0 ) ).xyz - cameraPosition; vWn = normal;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vRoom; varying vec3 vRd; varying vec3 vWn; uniform sampler2D tRw, tRs, tRe; vec3 roomC; float roomL;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vRoom; varying vec3 vRd; varying vec3 vWn; uniform sampler2D tRw, tRs, tRe; uniform vec4 uRm; uniform vec3 uRh; vec3 roomC; float roomL;')
       .replace('#include <map_fragment>', `
+  { vec3 w = vRd + cameraPosition; vec2 e = w.xz - uRm.xy; if ( w.y < uRh.z && abs( e.x * uRm.z - e.y * uRm.w ) < uRh.x + 0.05 && abs( e.x * uRm.w + e.y * uRm.z ) < uRh.y + 0.35 ) discard; }
   { vec3 D = normalize( vRd ), n = normalize( vec3( vWn.x, 0.0, vWn.z ) + vec3( 1e-5, 0.0, 0.0 ) ); if ( dot( D, n ) < 0.0 ) n = -n;
     vec2 q = vMapUv; float W = max( vRoom.x, 0.5 ), H = max( vRoom.y, 0.5 ); vec3 p = vec3( q.x * W, q.y * H, 0.0 ), d = vec3( dot( D.xz, vRoom.zw ), D.y, max( dot( D, n ), 0.02 ) );
     float R = 0.7, B = 4.3, C = 2.55, F = 0.45, Fz = 1.25; float t = B / d.z; int k = 0; float tx = ( ( d.x > 0.0 ? W + R : -R ) - p.x ) / ( abs( d.x ) < 1e-4 ? ( d.x > 0.0 ? 1e-4 : -1e-4 ) : d.x ); if ( tx < t ) { t = tx; k = 1; }
@@ -166,7 +169,10 @@ export function signMat(text, style = 'board') {
   }, { repeat: false });
   const skin = { noren: 'cloth', flag: 'cloth', red: 'cloth', white: 'cloth', stone: 'g_rock' }[style] || 'beam';
   m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.DoubleSide, normalMap: style === 'lantern' ? null : texFile(skin + '_n.jpg', true, false) });
-  if (style === 'lantern') { m.emissive = new THREE.Color(0xff9a40); m.emissiveMap = tex; m.emissiveIntensity = 1.3; patch(m, 'glow', (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= uNight;'); }); } else patch(m, 'kit');
+  if (style === 'lantern') { m.emissive = new THREE.Color(0xff9a40); m.emissiveMap = tex; m.emissiveIntensity = 1.3; patch(m, 'glow', (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= uNight;'); }); } else if (style === 'board' || style === 'wide') patch(m, 'board', (sh) => { // 隣の看板が、開いた店の中へ突き出さないように
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBw = ( modelMatrix * vec4( position, 1.0 ) ).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBw; uniform vec4 uRm; uniform vec3 uRh;').replace('#include <map_fragment>', '{ vec2 e = vBw.xz - uRm.xy; if ( vBw.y < uRh.z + 0.4 && abs( e.x * uRm.z - e.y * uRm.w ) < uRh.x && abs( e.x * uRm.w + e.y * uRm.z ) < uRh.y ) discard; }\n#include <map_fragment>'); });
+  else patch(m, 'kit');
   m.name = 'sign:' + key; MAT_INFO[m.name] = { tile: 1, sound: style === 'noren' || style === 'flag' || style === 'red' || style === 'white' ? 'cloth' : style === 'lantern' ? 'paper' : style === 'stone' ? 'stone' : 'wood', noShadow: true, fit: true };
   M[m.name] = m; signCache.set(key, m); return m;
 }
@@ -236,8 +242,20 @@ export class Builder {
     for (let i = 0; i < seg; i++) {
       const a0 = i / seg * 6.2832, a1 = (i + 1) / seg * 6.2832; const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
       this.quad(mat, [cx + c0 * r0, y0, cz + s0 * r0], [cx + c1 * r0, y0, cz + s1 * r0], [cx + c1 * r1, y0 + h, cz + s1 * r1], [cx + c0 * r1, y0 + h, cz + s0 * r1]);
+      if (seg >= 12) this.soften(mat, [[c0, s0], [c1, s1], [c1, s1], [c0, s0]], r0 - r1, h);
       if (cap && r1 > 0.01) this.tri(mat, [cx, y0 + h, cz], [cx + c0 * r1, y0 + h, cz + s0 * r1], [cx + c1 * r1, y0 + h, cz + s1 * r1]);
     }
+    return this;
+  }
+  // 直前に張った面の向きを、丸みに沿ってなめらかにする
+  soften(mat, dirs, dr, h) {
+    const N = this.B(mat).n, k = N.length - dirs.length * 3; const l = Math.hypot(h, dr) || 1;
+    for (let i = 0; i < dirs.length; i++) { const a = Array.isArray(dr) ? dr[i] : [h / l, dr / l], d = this.wdir(dirs[i][0] * a[0], dirs[i][1] * a[0]), j = k + i * 3; const s = d[0] * N[j] + a[1] * N[j + 1] + d[1] * N[j + 2] < 0 ? -1 : 1; N[j] = d[0] * s; N[j + 1] = a[1] * s; N[j + 2] = d[1] * s; }
+  }
+  // 壺や甕：[半径, 高さ] を連ねた形
+  pot(mat, cx, y0, cz, pts, seg = 20) {
+    const nn = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], h = b[1] - a[1], r = a[0] - b[0], l = Math.hypot(h, r) || 1; return [h / l, r / l]; });
+    for (let j = 0; j + 1 < pts.length; j++) { const [r0, h0] = pts[j], [r1, h1] = pts[j + 1]; for (let i = 0; i < seg; i++) { const a0 = i / seg * 6.2832, a1 = (i + 1) / seg * 6.2832, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1); this.quad(mat, [cx + c0 * r0, y0 + h0, cz + s0 * r0], [cx + c1 * r0, y0 + h0, cz + s1 * r0], [cx + c1 * r1, y0 + h1, cz + s1 * r1], [cx + c0 * r1, y0 + h1, cz + s0 * r1]); this.soften(mat, [[c0, s0], [c1, s1], [c1, s1], [c0, s0]], [nn[j], nn[j], nn[j + 1], nn[j + 1]]); } }
     return this;
   }
   // 丸いもの（像の頭、石、提灯）

@@ -22,6 +22,9 @@ export function freshState() {
     rep: 0,                    // 土地での評判（物を壊すと下がる）
     broken: 0,                 // 壊した物の数
     inv: { onigiri: 2, waraji: 1 },
+    tasted: {},                // 味わった物 '品@店' → { id, t:[六味], place, shop, tw, p, n, at }
+    bag: [],                   // 包んでもらった食べ物
+    goods: {},                 // 買った土産 id → 数
     pos: null,                 // { x, z, yaw }
     time: 7.2, day: 0, month: 2,
     walked: 0,                 // 歩いた道のり（ゲーム内 m）
@@ -69,7 +72,7 @@ export function load(n = newest()) {
   const s = n >= 0 && readSlot(n); if (!s) return false;
   const f = freshState(), mine = state.settings; for (const k of Object.keys(state)) delete state[k]; Object.assign(state, f, s);
   state.settings = { ...f.settings, ...mine }; for (const k of JOURNEY) if (s.settings && s.settings[k] !== undefined) state.settings[k] = s.settings[k];
-  state.inv = Object.assign(f.inv, s.inv || {}); return true;
+  state.inv = Object.assign(f.inv, s.inv || {}); if (!Array.isArray(state.bag)) state.bag = []; return true;
 }
 // 初めからやり直す。音・画質・操作の好みは残し、季節・天気・時の進みは旅のはじめに戻す
 export function reset() { const f = freshState(); f.settings = { ...f.settings, ...state.settings, season: -1, weather: 'auto', clock: 1 }; for (const k of Object.keys(state)) delete state[k]; Object.assign(state, f); }

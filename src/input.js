@@ -7,7 +7,7 @@ export const ACTIONS = [
   ['fwd', '前へ', 'KeyW', null], ['back', '後ろへ', 'KeyS', null], ['left', '左へ', 'KeyA', null], ['right', '右へ', 'KeyD', null],
   // コントローラーの既定は『サイバーパンク2077』の徒歩の配置に合わせる。'' は既定では割り当てなし（自分で付けられる）
   ['run', '走る', 'ShiftLeft', 'B10', '走る'], ['jump', '跳ぶ', 'Space', 'B0', '跳ぶ'], ['interact', '話す・調べる・持つ', 'KeyE', 'B2', '調べる'], ['strike', '打つ・投げる', 'Mouse0', 'B7', '打つ'],
-  ['sense', '勘ばたらき', 'KeyV', 'B4', '勘'], ['lantern', '提灯を出す・しまう', 'KeyF', 'B3', '提灯'], ['eat', '握り飯を食べる', 'KeyR', 'B12', '飯'], ['drop', '持ち物を置く', 'KeyQ', 'B5'],
+  ['sense', '勘ばたらき', 'KeyV', 'B4', '勘'], ['lantern', '提灯を出す・しまう', 'KeyF', 'B3', '提灯'], ['eat', '包みや握り飯を食べる', 'KeyR', 'B12', '飯'], ['drop', '持ち物を置く', 'KeyQ', 'B5'],
   ['auto', '歩きつづける', 'KeyG', ''], ['view', '視点を正面へ（駕籠では中と外）', 'KeyC', '', '視点'], ['zoom', '視点の寄り引き', 'KeyZ', ''],
   ['map', '地図', 'KeyM', 'B8', '地図'], ['cases', '事件帳', 'KeyK', 'B14', '事件帳'], ['codex', '風土記', 'KeyJ', 'B13'], ['menu', '品書き', 'KeyP', 'B9', '品書き'],
   ['save', '記録（保存と読み込み）', 'KeyO', '', '記録'], ['crouch', 'しゃがむ（駕籠では降りる）', 'KeyX', 'B1'], ['aim', '狙う・目を凝らす（押すあいだ）', 'KeyB', 'B6'], ['quick', '素早く打つ（駕籠では中と外）', null, 'B11'], ['call', '駕籠を呼ぶ', 'KeyH', 'B15'], ['fly', '名所へ飛ぶ', 'KeyN', '', '飛ぶ'],
@@ -121,7 +121,7 @@ export const input = {
     }
     if (capture) { if (capture.kind === 'pad' && performance.now() - capture.at > 7000) { const c = capture; capture = null; c.cb(null); } this.lx = this.ly = 0; return; }
     if (blocked || UI.isBlocking()) {
-      this.lx = this.ly = 0; if (UI.padMap(L[0], L[1], R[1], dt)) L = [0, 0]; else if (R[1]) UI.scroll(R[1] * 900 * dt);
+      this.lx = this.ly = 0; const pm = UI.padMap(L[0], L[1], R[1], dt, R[0]); if (pm === true) L = [0, 0]; else if (!pm && R[1]) UI.scroll(R[1] * 900 * dt);
       const dx = (now[15] ? 1 : 0) - (now[14] ? 1 : 0) || (Math.abs(L[0]) > 0.6 && Math.abs(L[0]) > Math.abs(L[1]) ? Math.sign(L[0]) : 0), dy = (now[13] ? 1 : 0) - (now[12] ? 1 : 0) || (Math.abs(L[1]) > 0.6 && Math.abs(L[1]) >= Math.abs(L[0]) ? Math.sign(L[1]) : 0), d = dx + ',' + dy;
       if (d !== navD) { navD = d; navT = 0.36; if (dx || dy) UI.nav(dx, dy); } else if (dx || dy) { navT -= dt; if (navT <= 0) { navT = 0.1; UI.nav(dx, dy); } } return;
     }

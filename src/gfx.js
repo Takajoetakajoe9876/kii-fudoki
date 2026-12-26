@@ -12,6 +12,7 @@ export const U = {
   uSnow: { value: 0 },                                   // 雪の量（冬）
   uTreeFade: { value: new THREE.Vector2(420, 900) },
   uNight: { value: 0 },
+  tSkyV: { value: null }, tSkyT: { value: null }, uSkyV: { value: new THREE.Vector4(0, 0, 1, 0) }, uBnc: { value: new THREE.Vector3() }, // 空の光の届きぐあい（skyvis.js）
 };
 
 // three.js 標準の霧を「遠景のかすみ + 谷にたまる霧 + 太陽側の色づき」に差し替える

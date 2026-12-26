@@ -147,11 +147,11 @@ void main() {
     // 光
     const night = e < -0.03;
     this.lightDir.copy(night ? this.moonDir : this.sunDir); if (this.lightDir.y < 0.08) { this.lightDir.y = 0.08; this.lightDir.normalize(); }
-    this.sun.color.copy(this.sunCol); this.sun.intensity = sunI * (night ? 1 : 1.42) * (night ? Math.max(0, this.moonDir.y) * 3.4 + 1.1 : 1) + this.lightning * 3;
+    this.sun.color.copy(this.sunCol); this.sun.intensity = sunI * (night ? 1 : 2.04) * (night ? Math.max(0, this.moonDir.y) * 3.4 + 1.1 : 1) + this.lightning * 3;
     const tx = Math.round(focus.x / 4) * 4, tz = Math.round(focus.z / 4) * 4;
     this.sun.target.position.set(tx, focus.y, tz); this.sun.position.set(tx, focus.y, tz).addScaledVector(this.lightDir, 320);
     this.hemi.color.copy(this.zenith).lerp(this.horizon, 0.55).multiplyScalar(1.6); this.hemi.groundColor.set(0.46, 0.38, 0.26).multiplyScalar(this.dayLevel * 0.9 + 0.08);
-    this.hemi.intensity = amb * (0.28 + 1.3 * (night ? 1 : 0)) + this.lightning; this.scene.environmentIntensity = 0.98 - 0.16 * this.dayLevel * (1 - overcast);
+    this.hemi.intensity = amb * (0.28 + 1.3 * (night ? 1 : 0)) + this.lightning; this.scene.environmentIntensity = 0.98 - 0.28 * this.dayLevel * (1 - overcast);
     // 霧
     const fog = this.scene.fog; fog.color.copy(this.horizon).lerp(this.zenith, 0.25);
     fog.density = 0.00011 + w.rain * 0.0011 + overcast * 0.00018 + (w.fog || 0) * 0.0075 + (w.snow || 0) * 0.0016;

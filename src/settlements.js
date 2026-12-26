@@ -35,7 +35,7 @@ class Ctx {
     this.cx = place.x; this.cz = place.z; this.R = place.R;
   }
   h(x, z) { return HF.sample(x, z); }
-  free(x, z, rad) {
+  free(x, z, rad) { if (HF.openAt(x, z, true) > 0.3) return false;
     for (const l of this.lots) { const dx = x - l.x, dz = z - l.z; if (Math.hypot(dx, dz) >= rad + l.r) continue; if (!l.hw) return false; const lx = Math.abs(dx * l.c - dz * l.s) - l.hw, lz = Math.abs(dx * l.s + dz * l.c) - l.hd; if (Math.hypot(Math.max(lx, 0), Math.max(lz, 0)) < rad) return false; }
     return true;
   }
@@ -61,7 +61,7 @@ class Ctx {
   }
   claimRect(x, z, rot, w, d) { this.lots.push({ x, z, r: Math.hypot(w, d) / 2, hw: w / 2, hd: d / 2, c: Math.cos(rot), s: Math.sin(rot) }); }
   // 建てられる場所か（水・急斜面・道の上を避ける）
-  ok(x, z, rad, onRoadOk = false) {
+  ok(x, z, rad, onRoadOk = false) { if (HF.openAt(x, z, true) > 0.3) return false;
     const h = HF.sample(x, z); const S = HF.S;
     if (h < 1.35 || S.riverD < S.riverW * 0.5 + rad * 0.8 + 1.5) return false;
     if (!onRoadOk && S.roadD < rad * 0.95 + 0.6) return false;
@@ -114,12 +114,14 @@ function shoreOf(place) { // いちばん近い海辺（x,z と海へ向かう�
   for (let a = 0; a < 24; a++) { const an = a / 24 * 6.283; for (let d = 6; d < place.R * 1.5; d += 4) { const x = place.x + Math.cos(an) * d, z = place.z + Math.sin(an) * d; if (HF.baseH(x, z) < 0.25) { if (!best || d < best.d) best = { d, x, z, dx: Math.cos(an), dz: Math.sin(an) }; break; } } }
   return best;
 }
-function riverOf(place) {
+function riverOf(place, R = place.R * 1.5) {
   let best = null;
-  for (let a = 0; a < 24; a++) { const an = a / 24 * 6.283; for (let d = 6; d < place.R * 1.5; d += 4) { const x = place.x + Math.cos(an) * d, z = place.z + Math.sin(an) * d; HF.sample(x, z); if (HF.S.riverD < HF.S.riverW * 0.5 + 3 && HF.S.riverW > 8) { if (!best || d < best.d) best = { d, x, z, dx: Math.cos(an), dz: Math.sin(an), w: HF.S.riverW }; break; } } }
+  for (let a = 0; a < 24; a++) { const an = a / 24 * 6.283; for (let d = 6; d < R; d += 4) { const x = place.x + Math.cos(an) * d, z = place.z + Math.sin(an) * d; HF.sample(x, z); if (HF.S.riverD < HF.S.riverW * 0.5 + 3 && HF.S.riverW > 8) { if (!best || d < best.d) best = { d, x, z, dx: Math.cos(an), dz: Math.sin(an), w: HF.S.riverW }; break; } } }
   return best;
 }
 
+// 実際に水へ入る所（地ならしした浜の先）
+function seaOf(place) { let best = null; for (let a = 0; a < 24; a++) { const an = a / 24 * 6.283; for (let d = 6; d < 170; d += 3) { const x = place.x + Math.cos(an) * d, z = place.z + Math.sin(an) * d; if (HF.sample(x, z) < -0.3 && HF.S.water < -1e8) { if ((!best || d < best.d) && HF.sample(x + Math.cos(an) * 30, z + Math.sin(an) * 30) < -0.4) best = { d, x, z, dx: Math.cos(an), dz: Math.sin(an) }; break; } } } return best || shoreOf(place); }
 // 境内がそっくり収まる所を探す（川・海・急な斜面・街道を避けて、いちばん近い場所へ）
 function siteFor(c, w, zf, zb, wall = false) {
   let best = null;
@@ -212,28 +214,31 @@ function lineLots(ctx, pts, width, pref, dense) {
 }
 
 // ───────────── その場所だけの造り
+// 岩の柱：ずれた塊を積み、上へ細く、縦に割れた形にする
+function pillar(b, r, x, z, w, h, mat = 'rock', y0 = 0) { const n = Math.max(2, Math.round(h / (w * 1.25))); let px = x, pz = z; for (let i = 0; i < n; i++) { const t = i / n, q = w * (1 - t * t * 0.55) * (0.82 + r() * 0.36); b.ball(mat, px, y0 + h * (i + 0.42) / n, pz, q, h / n * (0.86 + r() * 0.3), q * (0.75 + r() * 0.35), Math.floor(r() * 3)); px += (r() - 0.5) * w * 0.4; pz += (r() - 0.5) * w * 0.4; } }
 const FEAT = {
   waterfall(ctx) { // 那智の滝：崖と落水、滝壺、飛瀧権現の鳥居
     const p = ctx.place, up = uphill(p, 1.2); const c = { x: p.x + Math.cos(up) * 16, z: p.z + Math.sin(up) * 16, rot: faceRot(-Math.cos(up), -Math.sin(up)) }; ctx.claim(c.x, c.z, 16);
     ctx.at(c.x, c.z, c.rot, (b, r) => {
-      const H = 46; for (let i = 0; i < 16; i++) { const x = (i - 7.5) * 3.2 + (r() - 0.5) * 2, t = Math.abs(i - 7.5) / 8; b.ball('moss', x, H * (0.3 + r() * 0.2), 3 + t * t * -8 + r() * 2, 5 + r() * 3, H * (0.55 + r() * 0.25) * (1 - t * 0.35), 5 + r() * 2, i); }
+      const H = 70; b.box('cliff', 0, -4, 5.5, 34, H * 0.9, 8, 0, 0.3); // 切り立つ岩壁。両脇ほど低く手前へ回りこむ
+      for (let k = -6; k <= 6; k++) { const t = Math.abs(k) / 6, top = H * (1.02 - t * t * 0.5) * (0.93 + r() * 0.1), n = Math.ceil(top / 7); for (let i = 0; i < n; i++) { const y = (i + 0.4) * top / n, back = Math.abs(k) < 1 ? 3.4 : 2.2; b.ball(t > 0.6 && r() < 0.3 ? 'moss' : 'cliff', k * 4.3 + (r() - 0.5) * 2.4, y, back - t * t * 9 + y * 0.03 + (r() - 0.5) * 1.6, 3.2 + r() * 1.8, top / n * (0.8 + r() * 0.35), 2.8 + r() * 1.6, Math.floor(r() * 3)); } }
       for (let i = 0; i < 9; i++) b.ball('moss', (r() - 0.5) * 26, 0.2, -6 - r() * 9, 1.2 + r() * 2.2, 0.9 + r() * 1.2, 1.2 + r() * 2, i);
-      b.flat('pond', 0, 0.18, -5, 13, 9); b.prop('fall', 0, 0, -2.2, 0, { h: H * 1.02, w: 3.4 }); b.smoke(0, 1, -3, 'spray', 3); b.solid(0, 4, 48, 10, 0, H, 'stone');
+      b.flat('pond', 0, 0.18, -5, 13, 9); b.prop('fall', 0, 0, -1.2, 0, { h: H * 0.99, w: 4.2 }); b.smoke(0, 1, -3, 'spray', 3); b.solid(0, 4, 48, 10, 0, H, 'stone');
       b.poi('fall', 0, -12, { name: '那智の滝' });
-    });
+    }); p.view = { x: c.x, z: c.z, rot: c.rot, up: 30, d: 62 };
     const [tx, tz] = rel(c, 0, -19); ctx.at(tx, tz, c.rot, (b, r) => { ST.torii(b, r, { s: 1.1, style: 'myojin', rope: true }); b.prop('saisen', 0, 0, 3.2); }); ctx.spots.push({ x: tx + 2, z: tz });
     for (const sx of [-1, 1]) { const [x, z] = rel(c, sx * 9, -15); ctx.at(x, z, 0, (b, r) => ST.sugi(b, r, { s: 1.3, rope: sx > 0 })); }
   },
   hashigui(ctx) { // 橋杭岩：海へ一列に並ぶ岩の柱
-    const sh = shoreOf(ctx.place); if (!sh) return; const b = ctx.b, r = ctx.r;
-    for (let i = 0; i < 22; i++) { const d = 6 + i * 4.2, x = sh.x + sh.dx * d + (r() - 0.5) * 2, z = sh.z + sh.dz * d + (r() - 0.5) * 2; const hh = 4 + r() * 9; b.push(x - b.f.x, -2 - b.f.y, z - b.f.z, r() * 6); b.ball('moss', 0, hh * 0.45, 0, 1.6 + r() * 1.6, hh, 1.3 + r() * 1.3, i); b.solid(0, 0, 3, 3, 0, hh + 2, 'stone'); b.pop(); }
-    ctx.spots.push({ x: sh.x - sh.dx * 4, z: sh.z - sh.dz * 4 });
+    const sh = seaOf(ctx.place); if (!sh) return; const b = ctx.b, r = ctx.r;
+    for (let i = 0; i < 22; i++) { const d = 2 + i * 4.2, x = sh.x + sh.dx * d + (r() - 0.5) * 2, z = sh.z + sh.dz * d + (r() - 0.5) * 2; const hh = 4 + r() * 9; b.push(x - b.f.x, -2 - b.f.y, z - b.f.z, r() * 6); pillar(b, r, 0, 0, 2 + r() * 1.7, 2 + hh * (0.55 + r() * 0.5)); b.ball('crag', 1.4 - r() * 2.8, 1.2, 1.2 - r() * 2.4, 1.6 + r() * 1.6, 1.2 + r() * 1.6, 1.4 + r() * 1.2, i + 1); b.solid(0, 0, 3, 3, 0, hh + 2, 'stone'); b.pop(); }
+    ctx.spots.push({ x: sh.x - sh.dx * 4, z: sh.z - sh.dz * 4 }); ctx.place.view = { x: sh.x + sh.dx * 30, z: sh.z + sh.dz * 30, rot: faceRot(-sh.dx, -sh.dz) + 0.42, up: 3, d: 44 };
   },
   meotoiwa(ctx) { // 夫婦岩と注連縄
-    const sh = shoreOf(ctx.place); if (!sh) return; const b = ctx.b; const x = sh.x + sh.dx * 14, z = sh.z + sh.dz * 14;
-    b.push(x - b.f.x, -1.5 - b.f.y, z - b.f.z, faceRot(-sh.dx, -sh.dz)); b.ball('moss', -3.2, 3.4, 0, 2.6, 6.5, 2.4, 0); b.ball('moss', 3.0, 2.0, 0.4, 1.7, 3.6, 1.6, 1); b.beam('rope', [-2.6, 8.2, 0], [2.8, 4.9, 0.3], 0.22);
+    const sh = seaOf(ctx.place); if (!sh) return; const b = ctx.b; const x = sh.x + sh.dx * 9, z = sh.z + sh.dz * 9;
+    b.push(x - b.f.x, -1.5 - b.f.y, z - b.f.z, faceRot(-sh.dx, -sh.dz)); { const r = ctx.r; b.ball('rock', -3.2, 1.6, 0, 3.6, 3.2, 3, 0); b.ball('rock', -3.0, 4.8, 0.2, 2.9, 3.0, 2.5, 1); b.ball('rock', -3.4, 7.6, 0, 1.9, 2.3, 1.7, 2); b.ball('rock', 3.0, 1.4, 0.4, 2.1, 2.2, 1.8, 1); b.ball('rock', 3.1, 3.6, 0.3, 1.4, 1.7, 1.3, 0); } b.ball('crag', -5.6, 0.8, 1, 2, 1.5, 1.6, 2); b.ball('crag', 0.4, 0.6, 1.2, 1.6, 1.1, 1.4, 1); b.ball('crag', 5.4, 0.7, 0.6, 1.4, 1.3, 1.2, 0); b.beam('rope', [-2.6, 8.2, 0], [2.8, 4.9, 0.3], 0.22);
     b.push(-3.2, 9.6, 0, 0); ST.torii(b, ctx.r, { s: 0.32, style: 'shinmei' }); b.pop(); b.pop();
-    ctx.at(sh.x - sh.dx * 5, sh.z - sh.dz * 5, faceRot(sh.dx, sh.dz), (bb, r) => { ST.torii(bb, r, { s: 0.9, style: 'shinmei' }); }); ctx.spots.push({ x: sh.x - sh.dx * 7, z: sh.z - sh.dz * 7 });
+    ctx.at(sh.x - sh.dx * 5, sh.z - sh.dz * 5, faceRot(sh.dx, sh.dz), (bb, r) => { ST.torii(bb, r, { s: 0.9, style: 'shinmei' }); }); ctx.spots.push({ x: sh.x - sh.dx * 7, z: sh.z - sh.dz * 7 }); ctx.place.view = { x, z, rot: faceRot(-sh.dx, -sh.dz) + 0.3, up: 4, d: 21 };
   },
   oyunohara(ctx) { // 熊野本宮：川の中洲に十二社が並ぶ
     const p = ctx.place; const rv = riverOf(p); const dir = rv ? Math.atan2(rv.dz, rv.dx) : uphill(p);
@@ -291,9 +296,15 @@ const FEAT = {
   },
   pagoda5(ctx) { const p = ctx.place; const x = p.x - 14, z = p.z + 10; if (ctx.free(x, z, 5)) { ctx.claim(x, z, 5); ctx.at(x, z, 0, (b, r) => ST.pagoda(b, r, { tiers: 5, s: 0.62 })); } },
   zaodo(ctx) { const p = ctx.place, up = uphill(p, 0.5); const c = { x: p.x + Math.cos(up) * 26, z: p.z + Math.sin(up) * 26, rot: faceRot(-Math.cos(up), -Math.sin(up)) }; templeComplex(ctx, c, 1.2, { name: '金峯山寺', big: 1.5, roof: 'hiwada', stamp: true, graves: 0 }); ctx.done = true; },
-  iwaya(ctx) { const p = ctx.place; ctx.claim(p.x, p.z + 10, 10); ctx.at(p.x, p.z + 10, 0, (b, r) => { b.ball('stoneFlat', 0, 9, 6, 14, 15, 8, 2); b.beam('rope', [-9, 17, -1], [0, 2.5, -9], 0.16); for (let i = 1; i < 5; i++) b.panel('white', -9 + i * 1.8, 17 - i * 2.9 - 1.2, -1 - i * 1.6, 0.3, 1.0, 0); b.push(0, 0, -1.2, 0); ST.fence(b, 8, 'woodNew', 1.0); b.pop(); b.prop('saisen', 0, 0, -2); b.solid(0, 6, 22, 10, 0, 22, 'stone'); b.poi('altar', 0, -3.6, { kind: 'shrine', stamp: true }); }); ctx.spots.push({ x: p.x + 5, z: p.z - 1 }); ctx.done = true; },
+  iwaya(ctx) { const p = ctx.place; ctx.claim(p.x, p.z + 10, 24); ctx.claim(p.x, p.z - 16, 13); ctx.at(p.x, p.z + 10, 0, (b, r) => { b.ball('cliff', 0, 14, 11, 24, 27, 13, 2); b.ball('cliff', -15, 9, 9, 13, 20, 11, 0); b.ball('cliff', 16, 8, 10, 12, 17, 10, 1); b.beam('rope', [-9, 26, -1], [0, 2.5, -9], 0.2); for (let i = 1; i < 7; i++) b.panel('white', -9 + i * 1.28, 26 - i * 3.36 - 1.2, -1 - i * 1.14, 0.3, 1.0, 0); b.push(0, 0, -1.2, 0); ST.fence(b, 8, 'woodNew', 1.0); b.pop(); b.prop('saisen', 0, 0, -2); b.solid(0, 10, 42, 18, 0, 34, 'stone'); b.poi('altar', 0, -3.6, { kind: 'shrine', stamp: true }); }); p.view = { x: p.x, z: p.z + 9, rot: 0, up: 13, d: 32 }; ctx.spots.push({ x: p.x + 5, z: p.z - 1 }); ctx.done = true; },
   onigajo(ctx) { const sh = shoreOf(ctx.place); if (!sh) return; const r = ctx.r, b = ctx.b; for (let i = 0; i < 14; i++) { const d = r() * 14, t = (i - 7) * 5; const x = sh.x + sh.dx * (2 + d * 0.3) - sh.dz * t, z = sh.z + sh.dz * (2 + d * 0.3) + sh.dx * t; b.push(x - b.f.x, HF.sample(x, z) - b.f.y, z - b.f.z, r() * 6); b.ball('stoneFlat', 0, 2, 0, 3 + r() * 3, 2.5 + r() * 4, 3 + r() * 2, i); b.solid(0, 0, 5, 5, 0, 5, 'stone'); b.pop(); } },
-  gorge(ctx) { const rv = riverOf(ctx.place); if (!rv) return; const r = ctx.r, b = ctx.b; for (let i = 0; i < 18; i++) { const t = (i - 9) * 6, side = i % 2 ? 1 : -1; const x = rv.x + rv.dx * side * (rv.w * 0.5 + 4) - rv.dz * t, z = rv.z + rv.dz * side * (rv.w * 0.5 + 4) + rv.dx * t; b.push(x - b.f.x, HF.sample(x, z) - 1 - b.f.y, z - b.f.z, r() * 6); b.ball('moss', 0, 4, 0, 3.4 + r() * 2, 6 + r() * 7, 3 + r() * 2, i); b.solid(0, 0, 5, 5, 0, 10, 'stone'); b.pop(); } ctx.spots.push({ x: rv.x - rv.dx * 8, z: rv.z - rv.dz * 8 }); },
+  gorge(ctx) { // 瀞八丁：縦に割れた灰白の岩壁が両岸に迫り、水は深い緑
+    const rv = riverOf(ctx.place, 90); if (!rv) return; const r = ctx.r, b = ctx.b;
+    for (const side of [-1, 1]) for (let i = 0; i < 26; i++) { const t = (i - 12.5) * 4.6 + (r() - 0.5) * 2; let d = 0, ok = false; for (; d < 60; d += 1.5) { const x = rv.x + rv.dx * side * d - rv.dz * t, z = rv.z + rv.dz * side * d + rv.dx * t; HF.sample(x, z); if (HF.S.riverD > HF.S.riverW * 0.5 + 0.5) { ok = true; break; } } if (!ok) continue;
+      const x = rv.x + rv.dx * side * (d + 2.6) - rv.dz * t, z = rv.z + rv.dz * side * (d + 2.6) + rv.dx * t, near = side < 0 && Math.abs(t) < 9, hh = near ? 0.8 + r() : 6 + r() * 7 + (side > 0 ? 5 : 0); HF.sample(x, z); if (HF.S.roadD < 4) continue; const y = Math.min(HF.sample(x, z), HF.S.water > -1e8 ? HF.S.water : 1e9) - 1;
+      b.push(x - b.f.x, y - b.f.y, z - b.f.z, faceRot(rv.dx, rv.dz) + (r() - 0.5) * 0.5); if (!near) { pillar(b, r, 0, 0, 2.8 + r() * 1.2, hh * 1.08); for (let k = 0; k < 3; k++) b.box('rock', (k - 1) * 1.5 + r() * 0.6, -1, (r() - 0.5) * 2.4, 1.1 + r() * 0.9, hh * (0.6 + r() * 0.5), 2 + r() * 2, (r() - 0.5) * 0.35, 0.18); b.solid(0, 0, 5, 5, 0, hh, 'stone'); } b.ball('crag', (r() - 0.5) * 3, 0.9, side * -2.4, 1 + r() * 1.4, 0.8 + r() * 1.2, 1 + r(), i + 1); b.pop(); }
+    ctx.spots.push({ x: rv.x - rv.dx * 8, z: rv.z - rv.dz * 8 }); ctx.place.view = { x: rv.x + rv.dx * rv.w * 0.6 - rv.dz * 26, z: rv.z + rv.dz * rv.w * 0.6 + rv.dx * 26, rot: faceRot(-rv.dx, -rv.dz) + 0.6, up: 4, d: rv.w * 0.6 + 26 };
+  },
   giantcedar(ctx) { const p = ctx.place; for (let i = 0; i < 5; i++) { const a = i * 1.3, x = p.x + Math.cos(a) * 16, z = p.z + Math.sin(a) * 16; if (ctx.free(x, z, 2)) { ctx.claim(x, z, 2); ctx.at(x, z, 0, (b, r) => ST.sugi(b, r, { s: 1.7, rope: i === 0 })); } } },
   ipposugi(ctx) { FEAT.giantcedar(ctx); },
   ishibutai(ctx) { const p = ctx.place; const x = p.x + 16, z = p.z - 12; ctx.claim(x, z, 6); ctx.at(x, z, 0.4, (b, r) => { for (const [lx, lz, s] of [[-2.2, 0, 2.2], [2.2, 0, 2.2], [0, 2.4, 2.0]]) b.ball('stoneFlat', lx, 1.2, lz, s * 0.8, 1.6, s, 1); b.ball('stoneFlat', 0, 3.2, 0.6, 4, 1.3, 3.4, 2); b.solid(0, 0.6, 7, 6, 0, 4.4, 'stone'); }); ctx.spots.push({ x: x - 5, z: z - 4 }); },
@@ -461,7 +472,7 @@ export class Sites {
     let best = null, bd = 1e9;
     for (const s of this.sites) {
       const d = Math.hypot(px - s.x, pz - s.z) - s.R;
-      if (s.data) { if (d > 560) this.remove(s); } else if (d < 400 && d < bd) { bd = d; best = s; if (force) { this.make(s); best = null; } }
+      if (s.data) { if (d > 560) this.remove(s); } else if (force && d < 60) this.make(s); else if (d < 400 && d < bd) { bd = d; best = s; }
     }
     if (best) this.make(best);
   }

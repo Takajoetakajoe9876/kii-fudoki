@@ -2,7 +2,7 @@
 import * as HF from './heightfield.js';
 import { WORLD_W, WORLD_D } from './config.js';
 
-export const world = { places: [], placeById: {}, routes: [], routeById: {}, rivers: [], crossings: [], bridges: [], ferries: [] };
+export const world = { places: [], placeById: {}, routes: [], routeById: {}, rivers: [], crossings: [], bridges: [], ferries: [], terraces: [] };
 
 const R_BY_SIZE = [0, 34, 58, 92, 135];
 const TYPE_R = { oji: 0.75, pass: 0.62, peak: 0.55, mark: 0.62, temple: 0.9, shrine: 0.9 };
@@ -30,6 +30,7 @@ export async function loadWorld(url) {
     const place = { ...p, R, y: h, steep, relief };
     world.places.push(place); world.placeById[p.id] = place;
     HF.addPad({ x: p.x, z: p.z, r: R * (small ? 0.5 : 0.7), fall: R * (steep ? 1.0 : 0.8), h, k: steep ? 0.55 : 0.86 });
+    if (p.id === 'tamaki') HF.addPad({ x: p.x - 44, z: p.z + 6, r: 27, fall: 26, h: Math.min(h, HF.baseH(p.x - 44, p.z + 6)), k: 0.96 }); // 社務所の建つ平地
     if (!NO_FARM[p.t]) {
       const terr = p.f.includes('terrace');
       // 耕地は、まわりでいちばん緩い側へ寄せる
@@ -40,8 +41,8 @@ export async function loadWorld(url) {
         if (sl < bs) { bs = sl; bx = x; bz = z; }
       }
       const fr = terr ? 150 : (p.t === 'village' ? 105 : 80) + p.s * 18;
-      HF.addFarm({ x: bx, z: bz, r: fr, step: terr ? 0.85 : 1.05 });
-      place.farm = { x: bx, z: bz, r: fr };
+      HF.addFarm({ x: bx, z: bz, r: fr, step: terr ? 1.3 : 1.05 });
+      place.farm = { x: bx, z: bz, r: fr }; if (terr) world.terraces.push(place.farm);
     }
   }
   // ── 街道：路面の高さを決める

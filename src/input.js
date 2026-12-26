@@ -10,7 +10,7 @@ export const ACTIONS = [
   ['sense', '勘ばたらき', 'KeyV', 'B4', '勘'], ['lantern', '提灯を出す・しまう', 'KeyF', 'B3', '提灯'], ['eat', '握り飯を食べる', 'KeyR', 'B12', '飯'], ['drop', '持ち物を置く', 'KeyQ', 'B5'],
   ['auto', '歩きつづける', 'KeyG', ''], ['view', '視点を正面へ（駕籠では中と外）', 'KeyC', '', '視点'], ['zoom', '視点の寄り引き', 'KeyZ', ''],
   ['map', '地図', 'KeyM', 'B8', '地図'], ['cases', '事件帳', 'KeyK', 'B14', '事件帳'], ['codex', '風土記', 'KeyJ', 'B13'], ['menu', '品書き', 'KeyP', 'B9', '品書き'],
-  ['save', '記録（保存と読み込み）', 'KeyO', '', '記録'], ['crouch', 'しゃがむ（駕籠では降りる）', 'KeyX', 'B1'], ['aim', '狙う・目を凝らす（押すあいだ）', 'KeyB', 'B6'], ['quick', '素早く打つ（駕籠では中と外）', null, 'B11'], ['call', '駕籠を呼ぶ', 'KeyH', 'B15'],
+  ['save', '記録（保存と読み込み）', 'KeyO', '', '記録'], ['crouch', 'しゃがむ（駕籠では降りる）', 'KeyX', 'B1'], ['aim', '狙う・目を凝らす（押すあいだ）', 'KeyB', 'B6'], ['quick', '素早く打つ（駕籠では中と外）', null, 'B11'], ['call', '駕籠を呼ぶ', 'KeyH', 'B15'], ['fly', '名所へ飛ぶ', 'KeyN', '', '飛ぶ'],
 ];
 const DEF = { keys: {}, pad: {} }, NAME = {}, TOUCH = {}; for (const [id, name, k, p, t] of ACTIONS) { DEF.keys[id] = k; if (p != null) DEF.pad[id] = p; NAME[id] = name; TOUCH[id] = t || name; }
 // ほかに割り当てが無いときだけ効く、昔からの別の鍵
@@ -127,14 +127,14 @@ export const input = {
     }
     navD = ''; this.lx = L[0]; this.ly = L[1]; const sp = 2.6 * (S().padSens ?? 1) * dt, cv = (v) => Math.sign(v) * Math.pow(Math.abs(v), 1.6); if (P.active && (R[0] || R[1])) this.look(cv(R[0]) * sp, cv(R[1]) * sp * 0.75);
   },
-  padUi(i, a) { const ok = padKind === 'nin' ? 1 : 0, no = padKind === 'nin' ? 0 : 1; if (i === ok || (i === 2 && UI.talking())) UI.confirm(); else if (i === no) UI.back(); else if (i === 4 || i === 5) UI.tab(i === 4 ? -1 : 1); else if (i === 9) UI.back(true); else if (i === 3 || (i < 12 && a === 'save')) UI.records(); else if (i < 12 && (a === 'map' || a === 'cases' || a === 'codex')) UI.act(a); },
+  padUi(i, a) { if (i === 2 && UI.flyKey()) return; const ok = padKind === 'nin' ? 1 : 0, no = padKind === 'nin' ? 0 : 1; if (i === ok || (i === 2 && UI.talking())) UI.confirm(); else if (i === no) UI.back(); else if (i === 4 || i === 5) UI.tab(i === 4 ? -1 : 1); else if (i === 9) UI.back(true); else if (i === 3 || (i < 12 && a === 'save')) UI.records(); else if (i < 12 && (a === 'map' || a === 'cases' || a === 'codex')) UI.act(a); },
 
   // ── 指
   buildTouch() {
     const box = el('div', 'kii-touch'); box.setAttribute('aria-label', '指で操る札'); T = { box }; T.base = el('div', 'kii-stick'); T.knob = el('i', ''); T.base.append(T.knob); box.append(T.base);
     const b = (a, cls, txt, tap) => { const e = el('button', 'kii-tb ' + cls, txt || TOUCH[a]); e.type = 'button'; e.dataset.a = a; if (tap) { e.addEventListener('click', (ev) => { ev.stopPropagation(); tap(); }); } else { e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); lastTouch = performance.now(); this.setDevice('touch'); try { e.setPointerCapture(ev.pointerId); } catch (er) { /* 掴めなくても続ける */ } e.classList.add('is-down'); if (a === 'run') { runLatch = !runLatch; e.setAttribute('aria-pressed', String(runLatch)); return; } touchHeld.add(a); this.act(a); }); const up = () => { e.classList.remove('is-down'); touchHeld.delete(a); }; e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); e.addEventListener('lostpointercapture', up); } return e; };
     const pad = el('div', 'kii-tpad'); pad.append(b('interact', 'is-main a1'), b('strike', 'is-main a2'), b('jump', 'a3'), T.run = b('run', 'a4'), b('sense', 'a5'), b('lantern', 'a6'), T.view = b('view', 'a7'));
-    const top = el('div', 'kii-ttop'); const go = (a) => () => this.act(a); top.append(b('map', '', '', go('map')), b('cases', '', '', go('cases')), b('save', '', '', go('save')), b('menu', '', '', go('menu')));
+    const top = el('div', 'kii-ttop'); const go = (a) => () => this.act(a); top.append(b('map', '', '', go('map')), b('fly', '', '', go('fly')), b('cases', '', '', go('cases')), b('save', '', '', go('save')), b('menu', '', '', go('menu')));
     const d = document.documentElement, can = (document.fullscreenEnabled || document.webkitFullscreenEnabled) && (d.requestFullscreen || d.webkitRequestFullscreen); if (can) top.append(b('full', '', '全画面', () => this.fullscreen()));
     box.append(top, pad); return box;
   },

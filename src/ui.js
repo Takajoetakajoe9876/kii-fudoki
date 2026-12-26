@@ -6,6 +6,7 @@ import * as HFm from './heightfield.js';
 import * as CFG from './config.js';
 import * as CASES from './cases.js';
 import { input, ACTIONS } from './input.js';
+import { LANDMARKS } from './fly.js';
 
 const { state, events } = ST;
 const COL = { washi: '#e8dec5', washiDeep: '#d5c7a3', sumi: '#1e1b18', sumiSoft: '#5a5146', shu: '#b3372a', ai: '#2b4a63', kincha: '#9a742f' };
@@ -77,8 +78,8 @@ function relabel() {
 // コントローラーのとき、いま効くボタンを画面の下に出す
 function guide() {
   if (!D || !D.guide) return; const on = input.device === 'pad' && blocking() && !loadingOn; D.guide.hidden = !on; if (!on) return; const L = (n) => input.padLabel('B' + n), it = [];
-  if (dlg && !sheetOpen && dlg.i < dlg.pages.length - 1) it.push([keyName('ok'), '送る'], [keyName('back'), '切り上げる']); else if (win === 'map' && !sheetOpen) it.push(['スティック', '動かす'], [`${L(4)} ${L(5)}`, '縮める・広げる'], ['十字', '選ぶ'], [keyName('ok'), '決める'], [keyName('back'), '戻る']);
-  else { it.push(['十字・スティック', '選ぶ'], [keyName('ok'), '決める']); if (!(titleOn && !sheetOpen) && !introOn) it.push([keyName('back'), '戻る']); if (win === 'codex' && !sheetOpen) it.push([`${L(4)} ${L(5)}`, '見出しを替える']); }
+  if (dlg && !sheetOpen && dlg.i < dlg.pages.length - 1) it.push([keyName('ok'), '送る'], [keyName('back'), '切り上げる']); else if (win === 'map' && !sheetOpen) it.push(['スティック', '動かす'], [`${L(4)} ${L(5)}`, '縮める・広げる'], ['十字', '選ぶ'], [keyName('ok'), '決める'], [input.padLabel('B2'), '名所へ飛ぶ'], [keyName('back'), '戻る']);
+  else { it.push(['十字・スティック', '選ぶ'], [keyName('ok'), '決める']); if (!(titleOn && !sheetOpen) && !introOn) it.push([keyName('back'), '戻る']); if (win === 'fly' && !sheetOpen) it.push([`${L(4)} ${L(5)}`, '組を替える']); if (win === 'codex' && !sheetOpen) it.push([`${L(4)} ${L(5)}`, '見出しを替える']); }
   if (!introOn && !recOn && (!titleOn || ST.hasSave())) it.push([L(3), '記録']); clear(D.guide); for (const [k, t] of it) D.guide.append(h('span', null, h('kbd', null, k), t));
 }
 function padNote() { if (D && D.padNote) D.padNote.textContent = input.device === 'pad' ? 'コントローラーで操作中' : input.padBlocked ? '' : 'コントローラーでも遊べる。つないで、どれかのボタンを押す'; }
@@ -359,7 +360,7 @@ function openWin(name) {
   ensureDom(); if (loadingOn || titleOn || introOn || dlg || entryOpen || sheetOpen) return;
   if (win === name) return; if (win) closeWin(true);
   ensureState(); win = name; winAt = performance.now(); D.backdrop.hidden = false; D.backdrop.classList.toggle('is-clear', name === 'menu'); clear(D.winHost);
-  if (name === 'map') mapUI.open(); else if (name === 'codex') codexUI.open(); else if (name === 'keys') keysUI.open(); else menuUI.open();
+  if (name === 'map') mapUI.open(); else if (name === 'codex') codexUI.open(); else if (name === 'keys') keysUI.open(); else if (name === 'fly') flyUI.open(); else menuUI.open();
   notifyBlock();
 }
 function closeWin(silent) {
@@ -468,7 +469,7 @@ const mapUI = {
     const box = clear(this.info); const p = this.sel; const m = this.me();
     if (!p) {
       const n = places().filter((q) => state.discovered && state.discovered[q.id]).length;
-      box.append(h('h3', null, '絵図の見方'), h('p', null, `足を踏み入れた土地は ${n} / ${places().length}。名の出ていない点は、まだ訪ねていない土地。`), h('p', 'kii-dim', '宿のある町を選ぶと、道中を省いて移れる。景色を見ながら行くなら、町の駕籠屋に頼む。'));
+      box.append(h('h3', null, '絵図の見方'), h('p', null, `足を踏み入れた土地は ${n} / ${places().length}。名の出ていない点は、まだ訪ねていない土地。`), h('p', 'kii-dim', '点を選ぶと、そこへすぐ飛べる。景色を見ながら行くなら、町の駕籠屋に頼む。'), btn('kii-btn kii-btn-shu', '名所の一覧から飛ぶ', () => openWin('fly')));
       return;
     }
     const known = !!(state.discovered && state.discovered[p.id]); const d = Math.hypot(p.x - m.x, p.z - m.z);
@@ -476,18 +477,19 @@ const mapUI = {
     if (known && p.kana) box.append(h('p', 'kii-dim', p.kana));
     box.append(h('p', null, `${TYPE_LABEL[p.t] || ''}${known && Number.isFinite(p.alt) ? `　標高 ${p.alt} m` : ''}　ここから ${fmtDist(d)}`));
     if (known && placeLore(p.id).tag) box.append(h('p', null, placeLore(p.id).tag));
+    if (d > 12) box.append(btn('kii-btn kii-btn-shu', 'ここへ飛ぶ', () => act('fly', p.id)));
     if (!known) { box.append(h('p', 'kii-dim', '訪ねれば名と由来が書き込まれる。')); return; }
     if (INN_TYPES[p.t]) {
       if (d <= (p.R || 40)) box.append(h('p', 'kii-dim', 'いま、この町に居る。'));
       else {
-        const cost = this.cost(p); const b = btn('kii-btn kii-btn-shu', `ここまでの道中を省いて移る（宿と草鞋で ${cost} 文）`, () => {
+        const cost = this.cost(p); const b = btn('kii-btn', `宿をとりながら歩いて行く（時が進む・${cost} 文）`, () => {
           if ((state.money || 0) < cost) return;
           if (ST.addMoney) ST.addMoney(-cost); else { state.money = Math.max(0, (state.money || 0) - cost); events.emit('money', -cost); }
           closeWin(); act('fastTravel', p.id, cost);
         });
         if ((state.money || 0) < cost) { b.disabled = true; box.append(b, h('p', 'kii-dim', `路銀が足りない（手持ち ${state.money || 0} 文）。`)); } else box.append(b);
       }
-    } else box.append(h('p', 'kii-dim', '宿が無いので、ここへは歩いて行く。'));
+    }
     box.append(btn('kii-btn', '風土記で読む', () => { codexUI.tab = 'chishi'; codexUI.reg = p.reg; codexUI.place = p.id; openWin('codex'); }));
   },
   draw() {
@@ -552,6 +554,16 @@ const mapUI = {
   },
 };
 
+// ───────── 名所へ飛ぶ。絵の札を選ぶと、そこへ降りる
+const flyUI = {
+  box: null, last: null,
+  open() {
+    this.box = h('div', 'kii-fly'); for (const [g, l] of LANDMARKS) { const grid = h('div', 'kii-fly-grid'); for (const [id, name] of l) { const p = placeById(id); if (!p) continue; const im = h('img'); im.src = `./data/fly/${id}.jpg`; im.alt = ''; im.loading = 'lazy'; im.onerror = () => im.remove(); const here = lastHud && lastHud.place && lastHud.place.id === id;
+      const b = btn('kii-fly-b' + (state.discovered[id] ? ' is-known' : ''), h('span', 'kii-fly-pic', im), () => { this.last = id; act('fly', id); }); b.append(h('b', null, name), h('small', null, here ? 'いま、ここに居る' : placeLore(id).tag || TYPE_LABEL[p.t] || '')); b.dataset.id = id; grid.append(b); } this.box.append(h('section', null, h('h3', null, g), grid)); }
+    const w = winFrame('名所へ飛ぶ', '選ぶとすぐに着く。時も路銀も減らない', this.box); w.classList.add('is-fly'); const b = this.box.querySelector(`[data-id="${this.last}"]`) || this.box.querySelector('button'); b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'center' });
+  },
+  jump(d) { const S = [...this.box.querySelectorAll('section')], i = S.findIndex((s) => s.contains(document.activeElement)), s = S[(Math.max(0, i) + d + S.length) % S.length]; s.querySelector('button').focus({ preventScroll: true }); s.scrollIntoView({ block: 'start' }); },
+};
 // ───────── 風土記
 const codexUI = {
   tab: 'chishi', reg: null, place: null, route: null, feat: null, quest: null, jken: null, wrong: null, body: null, tabsEl: null,
@@ -709,7 +721,7 @@ const menuUI = {
       h('div', 'kii-menu-main',
         btn('kii-btn kii-btn-shu', 'つづける', () => closeWin()),
         btn('kii-btn', '記録（保存・読み込み）', () => recUI.open()),
-        btn('kii-btn', '地図', () => openWin('map')), btn('kii-btn', '事件帳', () => openCases()), btn('kii-btn', '風土記', () => { if (codexUI.tab === 'jiken') codexUI.tab = 'chishi'; openWin('codex'); }),
+        btn('kii-btn', '名所へ飛ぶ', () => openWin('fly')), btn('kii-btn', '地図', () => openWin('map')), btn('kii-btn', '事件帳', () => openCases()), btn('kii-btn', '風土記', () => { if (codexUI.tab === 'jiken') codexUI.tab = 'chishi'; openWin('codex'); }),
         btn('kii-btn', '操作の割り当て', () => openWin('keys')),
         btn('kii-btn', '題字へ戻る', () => { act('saveNow'); closeWin(true); showTitle(); })),
       h('h3', null, '天気と時'),
@@ -751,7 +763,7 @@ function openCases(id) { codexUI.tab = 'jiken'; if (id) codexUI.jken = id; if (w
 function scope() { if (!D || loadingOn) return null; return entryOpen || sheetOpen ? D.overHost : introOn ? D.intro : dlg ? D.dlg : win ? D.winHost : titleOn ? D.title : null; }
 const focusables = (s) => [...s.querySelectorAll('button:not(:disabled),input:not(:disabled),summary')].filter((e) => e.getClientRects().length);
 function focusFirst(s) { const l = focusables(s); const b = s.querySelector('.kii-map-info button:not(:disabled)') || l.find((e) => e.getAttribute('aria-current') === 'true') || l.find((e) => e.getAttribute('aria-selected') === 'true') || l[0]; if (b) b.focus({ preventScroll: true }); return b; }
-function scroller(s) { const l = [...s.querySelectorAll('.kii-col:last-child,.kii-codex,.kii-menu,.kii-sheet,.kii-scroll-body,.kii-keyswin,.kii-map-info,.kii-dlg')]; if (s.scrollHeight > s.clientHeight + 4) l.push(s); return l.find((e) => e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)); }
+function scroller(s) { const l = [...s.querySelectorAll('.kii-col:last-child,.kii-codex,.kii-menu,.kii-sheet,.kii-scroll-body,.kii-keyswin,.kii-fly,.kii-map-info,.kii-dlg')]; if (s.scrollHeight > s.clientHeight + 4) l.push(s); return l.find((e) => e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)); }
 function scrollBy(d) { const s = scope(), e = s && scroller(s); if (!e) return false; const t = e.scrollTop; e.scrollTop += d; return Math.abs(e.scrollTop - t) > 0.5; }
 function nav(dx, dy) {
   const s = scope(); if (!s) return; if (dlg && !sheetOpen && dlg.i < dlg.pages.length - 1) return; const cur = document.activeElement; const list = focusables(s);
@@ -770,13 +782,13 @@ function padConfirm() {
   if (win === 'map' && a === mapUI.cv) { mapUI.pickMid(); return; } if (a && s.contains(a) && a !== s && a.type !== 'range' && a.matches('button,input,summary')) { a.click(); return; } if (entryOpen || sheetOpen) closeOver(); else focusFirst(s);
 }
 function padBack(all) { if (entryOpen || sheetOpen) closeOver(); else if (dlg) closeDlg(); else if (win === 'keys' && !all) openWin('menu'); else if (win) closeWin(); }
-function padTab(d) { if (win === 'map') { mapUI.zoom(d > 0 ? 1.5 : 1 / 1.5); return; } if (win !== 'codex') return; const T = codexUI.TABS, i = T.findIndex((t) => t[0] === codexUI.tab); codexUI.tab = T[(i + d + T.length) % T.length][0]; codexUI.render(); const b = codexUI.tabsEl.querySelector('[aria-selected="true"]'); if (b) b.focus({ preventScroll: true }); }
+function padTab(d) { if (win === 'map') { mapUI.zoom(d > 0 ? 1.5 : 1 / 1.5); return; } if (win === 'fly') { flyUI.jump(d); return; } if (win !== 'codex') return; const T = codexUI.TABS, i = T.findIndex((t) => t[0] === codexUI.tab); codexUI.tab = T[(i + d + T.length) % T.length][0]; codexUI.render(); const b = codexUI.tabsEl.querySelector('[aria-selected="true"]'); if (b) b.focus({ preventScroll: true }); }
 function padMap(x, y, ry, dt) { if (win !== 'map' || !mapUI.cv || entryOpen || sheetOpen) return false; if (x || y) { const k = 620 * dt / mapUI.scale; mapUI.cx += x * k; mapUI.cz += y * k; mapUI.cv.focus({ preventScroll: true }); } if (ry) mapUI.zoom(Math.exp(-ry * 1.8 * dt)); else if (x || y) mapUI.draw(); return true; }
 // 動作を受ける。画面で使ったら true
 function onAct(a) {
   if (a === 'save') { recUI.open(); return true; }
   if (loadingOn || titleOn || introOn || entryOpen || sheetOpen || dlg) return true;
-  if (a === 'map') toggleWin('map'); else if (a === 'codex') { if (win !== 'codex' && codexUI.tab === 'jiken') codexUI.tab = 'chishi'; toggleWin('codex'); } else if (a === 'cases') { if (win === 'codex' && codexUI.tab === 'jiken') closeWin(); else openCases(); } else if (a === 'menu') { if (win) closeWin(); else openWin('menu'); } else return !!win; return true;
+  if (a === 'map') toggleWin('map'); else if (a === 'fly') toggleWin('fly'); else if (a === 'codex') { if (win !== 'codex' && codexUI.tab === 'jiken') codexUI.tab = 'chishi'; toggleWin('codex'); } else if (a === 'cases') { if (win === 'codex' && codexUI.tab === 'jiken') closeWin(); else openCases(); } else if (a === 'menu') { if (win) closeWin(); else openWin('menu'); } else return !!win; return true;
 }
 // ───────── 鍵。画面で使ったら true
 const ARROW = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
@@ -796,7 +808,7 @@ function onKey(e, a) {
   }
   if (k === 'Escape') { if (win === 'keys') openWin('menu'); else if (win) closeWin(); else openWin('menu'); return use(); }
   if (win && (typing || e.repeat || mod || k === 'Tab')) return true; if (e.repeat || mod) return blocking();
-  if (['map', 'cases', 'codex', 'menu'].includes(a)) { onAct(a); return use(); } return blocking();
+  if (['map', 'cases', 'codex', 'menu', 'fly'].includes(a)) { onAct(a); return use(); } return blocking();
 }
 
 // ───────── 部品どうしの連絡
@@ -826,6 +838,6 @@ export const ui = {
   toggleMap() { toggleWin('map'); }, toggleCodex() { toggleWin('codex'); }, toggleMenu() { toggleWin('menu'); },
   openMenu() { if (!blocking()) openWin('menu'); },
   closeAll() { if (!D) return; closeDlg(); closeOver(); closeWin(); },
-  isBlocking: blocking, key: onKey, act: onAct, nav, confirm: padConfirm, back: padBack, tab: padTab, scroll: scrollBy, padMap, records() { recUI.open(); }, talking: () => !!dlg && !sheetOpen && !entryOpen,
+  isBlocking: blocking, key: onKey, act: onAct, nav, confirm: padConfirm, back: padBack, tab: padTab, scroll: scrollBy, padMap, records() { recUI.open(); }, flyKey() { if (win !== 'map' || sheetOpen || entryOpen) return false; openWin('fly'); return true; }, talking: () => !!dlg && !sheetOpen && !entryOpen,
   fmtDist,
 };

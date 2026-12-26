@@ -204,7 +204,7 @@ export class Vegetation {
       // 耕地でも、畦や屋敷まわりには少し木を残す
       const orch = HF.S.farm > 0.3 && HF.S.paddy < 0.1 ? 0.25 : 0;
       if (r3 > Math.max(f, orch) * 0.95) continue;
-      if (HF.S.roadD < 3.2 || h < 1.3 || HF.inPrecinct(x, z, 2)) continue;
+      if (HF.S.roadD < 3.2 || h < 1.3 || HF.inPrecinct(x, z, 2) || HF.openAt(x, z) > 0.5) continue;
       const sp = this.speciesAt(x, z, h, HF.hash2(gx * 13 + 3, gz * 17 + 1));
       out.push(x, h, z, f > 0.5 ? 1.15 + Math.pow(HF.hash2(gx + 5, gz + 9), 1.6) * 0.95 : 0.8 + HF.hash2(gx + 5, gz + 9) * 0.6, r1 * 6.28, sp, 0.78 + r2 * 0.4);
     }

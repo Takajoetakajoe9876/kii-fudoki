@@ -1,4 +1,5 @@
 // 遊びの進行：調べる・話す・泊まる・買う・渡る・頼まれごと・弁償。
+import { land } from './fly.js';
 import * as HF from './heightfield.js';
 import { world, placeAt, routePoint } from './world.js';
 import { state, events, addMoney, survey, save } from './state.js';
@@ -125,6 +126,8 @@ export class Game {
   goto(id) { this.kago.abort(); const p = world.placeById[id]; let b = null, bd = 1e9; for (const r of world.routes) for (let i = 1; i < r.n - 1; i++) { const d = Math.hypot(r.p[i * 2] - p.x, r.p[i * 2 + 1] - p.z); if (d < bd) { bd = d; b = [r, i]; } } let x = p.x + 3, z = p.z + 3, yaw = 0; if (b && bd < p.R) { const [r, i] = b; const j = Math.max(1, i - 8); x = r.p[j * 2]; z = r.p[j * 2 + 1]; const f = Math.min(r.n - 1, j + 2), g = Math.max(0, j - 1); yaw = Math.atan2(r.p[f * 2] - r.p[g * 2], r.p[f * 2 + 1] - r.p[g * 2 + 1]); } this.sites.update(x, z, true); this.player.place(x, z, yaw); }
   travel(id) { const p = world.placeById[id]; const d = Math.hypot(p.x - this.player.pos.x, p.z - this.player.pos.z); let hr = Math.min(20, d / 500); const at = (this.env.time + hr) % 24; if (at >= 20 || at < 5) hr += (30.5 - at) % 24; // 夜に着くなら途中で宿をとり、朝に入る
     this.pass(hr, () => this.goto(id)); }
+  // 名所へひと飛び。時は進めず、銭も要らない
+  fly(id) { if (this.busy) return; if (this.props.carried) this.props.drop(); audio.whoosh(0.8); this.pass(0, () => { land(this, id); this.store(); }); }
   routeAt() { const p = this.player.pos; HF.sample(p.x, p.z); if (HF.S.roadD > 6) return null; return world.routes[HF.S.roadId] || null; }
   update(dt) {
     const p = this.player.pos; this.snow.update(dt, this.env.weather.snow || 0, this.env.dayLevel); this.marks.update(dt, p, () => this.lead || []); this.t -= dt; this.saveT += dt; if (this.later && (this.later.t -= dt) < 0 && !ui.isBlocking()) { const k = this.later.k; this.later = null; this.survey(k, true); }

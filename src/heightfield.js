@@ -211,8 +211,27 @@ export function forestAt(x, z, s = S) {
   let f = 0.58 + 0.9 * vnoise(x * 0.004 + 11, z * 0.004 + 5) + 0.3 * vnoise(x * 0.02, z * 0.02) - 0.25;
   f *= 1 - s.town; f *= 1 - s.farm;
   if (s.h < 2.5) f *= (s.h - 1.2) / 1.3;
+  if (f > 0 && OPEN.length) f *= 1 - openAt(x, z);
   return f < 0 ? 0 : f > 1 ? 1 : f;
 }
+// 見晴らしのために木を払ってある所。[x1, z1, x2, z2, 半径, 家も建てないなら 1]
+export const OPEN = [
+  [8008, 2117, 7937, 2119, 32, 1], // takatori
+  [14478, 657, 14506, 591, 32, 1], // matsusaka
+  [17566, 1710, 17617, 1660, 32, 1], // toba
+  [3906, 1882, 3841, 1912, 32, 1], // kishiwada
+  [3961, 10036, 4010, 10089, 32, 1], // tanabe
+  [15482, 1526, 15548, 1556, 32, 1], // tamaru
+  [5879, 4669, 5900, 4724, 15, 1], // garan
+  [8640, 10608, 8706, 10611, 13, 1], // nachifall
+  [8652, 8204, 8613, 8232, 13, 1], // doro
+  [9217, 8479, 9217, 8479, 165], // maruyama
+  [4420, 6016, 4420, 6016, 150], // aragijima
+  [10698, 4938, 10698, 4938, 60], // odai
+  [9144, 4188, 9144, 4188, 38], // sanjo
+  [7470, 8076, 7470, 8076, 38], // hatenashi
+];
+export function openAt(x, z, built = false) { let k = 0; for (const o of OPEN) { if (built && !o[5]) continue; const dx = o[2] - o[0], dz = o[3] - o[1], l = dx * dx + dz * dz, px = x - o[0], pz = z - o[1]; if (Math.abs(px) > 700 || Math.abs(pz) > 700) continue; const t = l ? Math.max(0, Math.min(1, (px * dx + pz * dz) / l)) : 0, d = Math.hypot(px - dx * t, pz - dz * t); k = Math.max(k, Math.min(1, Math.max(0, (o[4] - d) / 6))); } return k; }
 
 // 社寺の境内：森の木を生やさず、草を抑える四角い区画（真ん中の x,z と向き、半幅、半奥行）
 export const PRECINCTS = [];

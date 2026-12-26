@@ -8,7 +8,7 @@ export const MAT_INFO = {}; // 名前 → { tile(m), sound(打ったときの素
 // 実写と造形計算から焼いた材質（data/tex）。[絵の名, 1 枚の実寸 m, 凹凸の強さ, 色の掛け]
 const PBR = {
   wood: ['wood', 2.6, 1.3], woodH: ['woodH', 1.25, 1], woodNew: ['woodNew', 1.6, 1], yaki: ['wood', 2.2, 1.5, 0x57524e], woodGrey: ['woodGrey', 2.4, 1.4], beam: ['beam', 1.1, 1.2], plaster: ['plaster', 3.2, 1], earth: ['earth', 2.6, 1.3], thatch: ['thatch', 2.4, 1.2],
-  kawara: ['kawara', 2.16, 1.15], hiwada: ['hiwada', 1.7, 1.1], kokera: ['hiwada', 1.3, 0.7, 0xaab4c0], ishioki: ['ishioki', 2.2, 1.2], stone: ['stone', 3.0, 1.2], stoneFlat: ['pave', 2.6, 1], moss: ['moss', 1.7, 1.2], namako: ['namako', 1.25, 1], straw: ['straw', 0.8, 1.2],
+  kawara: ['kawara', 2.16, 1.15], hiwada: ['hiwada', 1.7, 1.1], kokera: ['hiwada', 1.3, 0.7, 0xaab4c0], ishioki: ['ishioki', 2.2, 1.2], stone: ['stone', 3.0, 1.2], stoneFlat: ['pave', 2.6, 1], moss: ['moss', 1.7, 1.2], rock: ['g_rock', 3.4, 1.7, 0xd9d6cc], crag: ['g_rock', 5.2, 1.8, 0xb9b5a6], cliff: ['g_rock', 9.5, 2, 0xc6c2b6], namako: ['namako', 1.25, 1], straw: ['straw', 0.8, 1.2],
   soil: ['g_soil', 2.4, 1], rope: ['straw', 0.35, 1.4, 0xd8c8a0], redcloth: ['cloth', 0.5, 1, 0x94302a], indigo: ['cloth', 0.5, 1, 0x2f3f55], white: ['cloth', 0.5, 1, 0xf2ecdc], noren: ['cloth', 0.6, 1, 0x2b3b52],
   ibushi: ['plaster', 1.4, 0.7, 0x62656a], vermilion: ['beam', 1.6, 0.8, 0], boatRed: ['woodGrey', 2, 1, 0xd04a34], boatBlue: ['woodGrey', 2, 1, 0x3a78a8], bark: ['bark', 1.6, 1.3], paveSoil: ['g_gravel', 1.6, 1], gravelW: ['g_gravel', 1.7, 0.8, 0xe9e0cf],
 };
@@ -89,7 +89,7 @@ export function initKit() {
   def('ishioki', null, { sound: 'wood' });
   def('stone', null, { sound: 'stone' });
   def('stoneFlat', null, { sound: 'stone' });
-  def('moss', null, { sound: 'stone' });
+  def('moss', null, { sound: 'stone' }); def('rock', null, { sound: 'stone' }); def('crag', null, { sound: 'stone' }); def('cliff', null, { sound: 'stone' });
   def('lattice', canvasTexture(128, 128, (ctx, w, h) => { ctx.fillStyle = '#17110c'; ctx.fillRect(0, 0, w, h); for (let i = 0; i < 12; i++) { ctx.fillStyle = i % 2 ? '#5a4030' : '#4c3628'; ctx.fillRect(i * w / 12 + 2, 0, w / 12 - 5, h); } ctx.fillStyle = '#4c3628'; ctx.fillRect(0, h * 0.34, w, 5); ctx.fillRect(0, h * 0.7, w, 5); }), { tile: 1.4, sound: 'wood' });
   const shojiTex = canvasTexture(128, 128, (ctx, w, h) => { ctx.fillStyle = '#efe8d4'; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = '#5a4332'; ctx.lineWidth = 3; for (let i = 0; i <= 4; i++) { ctx.beginPath(); ctx.moveTo(i * w / 4, 0); ctx.lineTo(i * w / 4, h); ctx.stroke(); } for (let j = 0; j <= 6; j++) { ctx.beginPath(); ctx.moveTo(0, j * h / 6); ctx.lineTo(w, j * h / 6); ctx.stroke(); } ctx.fillStyle = '#4a3628'; ctx.fillRect(0, h - 18, w, 18); });
   def('shoji', shojiTex, { tile: 1.8, sound: 'paper', emissive: 0xffb060, emissiveIntensity: 0.85, rough: 1 });

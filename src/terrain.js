@@ -1,6 +1,7 @@
 // 地形メッシュ。四分木で、近くは細かく（2.25 m 格子）、遠くは粗く張る。
 import * as THREE from '../lib/three.module.min.js';
 import * as HF from './heightfield.js';
+import { world } from './world.js';
 import { WORLD_W, WORLD_D } from './config.js';
 import { CANOPY } from './vegetation.js';
 import { U, patch, noiseTexture, texFile } from './gfx.js';
@@ -37,8 +38,8 @@ export class Terrain {
 
   makeMaterial() {
     const g = (n) => [texFile('g_' + n + '_c.jpg'), texFile('g_' + n + '_n.jpg', true, false)]; const G = g('grass'), K = g('rock'), S = g('soil'), V_ = g('gravel'), F = g('forest');
-    const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
-    this.tu = { tGrass: { value: G[0] }, tGrassN: { value: G[1] }, tRock: { value: K[0] }, tRockN: { value: K[1] }, tSoil: { value: S[0] }, tSoilN: { value: S[1] }, tGravel: { value: V_[0] }, tGravelN: { value: V_[1] }, tForest: { value: F[0] }, tNoise: { value: noiseTexture(256) }, tCanopy: CANOPY.c, tCanopyN: CANOPY.n };
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 }); m.defines.KII_TER = '';
+    this.tu = { tGrass: { value: G[0] }, tGrassN: { value: G[1] }, tRock: { value: K[0] }, tRockN: { value: K[1] }, tSoil: { value: S[0] }, tSoilN: { value: S[1] }, tGravel: { value: V_[0] }, tGravelN: { value: V_[1] }, tForest: { value: F[0] }, tNoise: { value: noiseTexture(256) }, tCanopy: CANOPY.c, tCanopyN: CANOPY.n, uTer: { value: [0, 1, 2].map((i) => { const f = world.terraces[i]; return f ? new THREE.Vector3(f.x, f.z, f.r * 1.2) : new THREE.Vector3(0, 0, 0); }) } };
     patch(m, 'terrain', (sh) => {
       Object.assign(sh.uniforms, this.tu);
       sh.vertexShader = sh.vertexShader
@@ -48,7 +49,7 @@ export class Terrain {
         .replace('#include <common>', `#include <common>
 varying vec4 vMask; varying vec3 vWPos; varying vec3 vWN;
 uniform sampler2D tGrass, tGrassN, tRock, tRockN, tSoil, tSoilN, tGravel, tGravelN, tForest, tNoise, tCanopy, tCanopyN;
-uniform vec4 uSeason; uniform float uWet; uniform float uSnow; uniform vec2 uTreeFade;
+uniform vec4 uSeason; uniform float uWet; uniform float uSnow; uniform vec2 uTreeFade; uniform vec3 uTer[3];
 float kiiPaddyWater = 0.0; vec3 kiiN = vec3( 0.0, 1.0, 0.0 ); float kiiRough = 0.95;
 // 同じ絵を向きと大きさを変えて重ね、繰り返しを隠す
 vec3 kT( sampler2D s, vec2 p, float k ) { return mix( texture2D( s, p ).rgb, texture2D( s, vec2( p.y * 0.41 - p.x * 0.23, p.x * 0.41 + p.y * 0.23 ) + 0.37 ).rgb, k ); }`)
@@ -96,10 +97,16 @@ vec3 kT( sampler2D s, vec2 p, float k ) { return mix( texture2D( s, p ).rgb, tex
   vec2 pe = min( pf, 1.0 - pf ) * vec2( 27.0, 15.0 ); float pw = max( 0.0, fwidth( pq.y ) * 15.0 ); float aze = ( 1.0 - smoothstep( 0.35, 0.75 + pw, min( pe.x, pe.y ) ) ) * ( 1.0 - 0.5 * smoothstep( 1.0, 6.0, pw ) );
   paddy *= 0.72 + 0.56 * ph1; paddy = mix( paddy, vec3( 0.125, 0.19, 0.045 ), uSeason.x * step( 0.72, ph2 ) * 0.85 ); paddy = mix( paddy, grass * 0.82, aze );
   float farm = vMask.y;
+  // 千枚田：高さで切った細い棚。石積みの縁と、空を映す水面を遠くからも見せる
+  float ter = 0.0, terW = 0.0; for ( int i = 0; i < 3; i ++ ) ter = max( ter, 1.0 - step( uTer[ i ].z, distance( vWPos.xz, uTer[ i ].xy ) ) ); ter *= smoothstep( 0.35, 0.6, farm );
+  if ( ter > 0.0 ) { float ty = vWPos.y / 1.3 + 0.5, tf = abs( fract( ty ) - 0.5 ), fwT = fwidth( ty ); terW = smoothstep( 0.27 - fwT, 0.33 + fwT, tf ) * smoothstep( 0.02, 0.05, slope + fwT ); float tid = fract( sin( floor( ty ) * 12.9898 + floor( ( vWPos.x + vWPos.z * 0.6 ) / 23.0 + fract( sin( floor( ty ) * 3.7 ) * 99.0 ) ) * 78.233 ) * 43758.5 );
+    flatn = mix( flatn, 1.0 - terW, ter ); rk *= 1.0 - ter; aze = mix( aze, 0.0, ter ); ph1 = mix( ph1, 0.45 + tid * 0.55, ter ); ph2 = mix( ph2, tid * 0.86, ter );
+    paddy = mix( paddy, paddy * ( 0.8 + 0.5 * tid ), ter ); }
   col = mix( col, mix( grass * 1.1, paddy, flatn ), farm * ( 1.0 - rk ) );
+  col = mix( col, mix( rock * 1.25, grass * 1.05, 0.35 + 0.4 * nzB.g ), ter * terW );
   // 田の水：浅い水面に、土の盛り上がりと濁りがまだらに残る
-kiiPaddyWater = farm * flatn * uSeason.x * ( 1.0 - aze ) * step( 0.38, ph1 ) * ( 1.0 - 0.7 * step( 0.72, ph2 ) ) * smoothstep( 0.22, 0.42, nzB.g * 0.45 + nzA.r * 0.55 );
-  col = mix( col, soil * 1.18, vMask.z * 0.95 * ( 0.30 + 0.70 * smoothstep( 0.36, 0.64, nzB.r * 0.6 + nzB.b * 0.4 + ( vMask.z - 0.6 ) * 0.5 ) ) * ( 1.0 - rk * 0.6 ) );
+kiiPaddyWater = farm * flatn * uSeason.x * ( 1.0 - aze ) * step( 0.38, ph1 ) * ( 1.0 - 0.7 * step( 0.72, ph2 ) ) * max( ter, smoothstep( 0.22, 0.42, nzB.g * 0.45 + nzA.r * 0.55 ) );
+  col = mix( col, soil * 1.18, vMask.z * 0.95 * ( 0.18 + 0.82 * smoothstep( 0.36, 0.64, nzB.r * 0.6 + nzB.b * 0.4 + ( vMask.z - 0.6 ) * 0.5 ) ) * ( 1.0 - rk * 0.6 ) );
   // 雪（冬の高所）
   float snow = min( uSnow, 1.0 ) * smoothstep( 0.0, 1.0, ( vWPos.y - 70.0 + nzA.r * 40.0 ) / 40.0 + max( uSnow - 1.0, 0.0 ) * ( 1.7 + 1.1 * nzB.g ) - vMask.z * 0.35 * max( uSnow - 1.0, 0.0 ) ) * smoothstep( 0.55, 0.25, slope );
   col = mix( col, vec3( 0.9, 0.92, 0.95 ), snow );
@@ -109,12 +116,13 @@ kiiPaddyWater = farm * flatn * uSeason.x * ( 1.0 - aze ) * step( 0.38, ph1 ) * (
   vec3 nG = texture2D( tGrassN, tuv * 0.27 ).xyz * 2.0 - 1.0, nS = texture2D( tSoilN, tuv * 0.34 ).xyz * 2.0 - 1.0, nV = texture2D( tGravelN, tuv * 0.52 ).xyz * 2.0 - 1.0;
   vec2 fl = mix( mix( nG.xy, nS.xy * 1.3, kSoil ), nV.xy * 1.2, kGr ) * ( 1.0 - rk ) * ( 1.0 - kiiPaddyWater );
   vec3 rZ = texture2D( tRockN, ruZ ).xyz * 2.0 - 1.0, rX = texture2D( tRockN, ruX ).xyz * 2.0 - 1.0; vec3 rn = mix( vec3( rZ.x, rZ.y, 0.0 ), vec3( 0.0, rX.y, rX.x ), sideX ) * 1.7 * rk;
-  kiiN = normalize( wn + ( vec3( fl.x, 0.0, fl.y ) + rn ) * nk ); kiiRough = mix( mix( 0.97, 0.86, rk ), 0.8, kGr );
+  vec3 wnT = normalize( mix( wn, mix( vec3( 0.0, 1.0, 0.0 ), normalize( vec3( wn.x, 0.25 * length( wn.xz ), wn.z ) + vec3( 0.0, 1e-3, 0.0 ) ), terW ), ter * 0.85 ) );
+  kiiN = normalize( wnT + ( vec3( fl.x, 0.0, fl.y ) + rn ) * nk ); kiiRough = mix( mix( 0.97, 0.86, rk ), 0.8, kGr );
   // 森の遠景は、樹冠の起伏ぶんの陰影を付ける
   kiiN = normalize( mix( kiiN, normalize( wn * 0.9 + vec3( cnT.x, max( cnT.y, 0.0 ) * 0.5, cnT.z ) * 1.1 ), can ) );
   diffuseColor.rgb = col;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = kiiRough;\nroughnessFactor = mix( roughnessFactor, 0.12, kiiPaddyWater ); roughnessFactor = mix( roughnessFactor, 0.5, uWet * 0.6 );')
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectSpecular *= mix( 1.0, 0.30, kiiPaddyWater );')
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectSpecular *= mix( 1.0, mix( 0.30, 0.85, ter ), kiiPaddyWater );')
         .replace('#include <normal_fragment_maps>', 'normal = normalize( ( viewMatrix * vec4( kiiN, 0.0 ) ).xyz );');
     });
     return m;

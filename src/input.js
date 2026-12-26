@@ -5,13 +5,14 @@ import { state } from './state.js';
 // [動作, 呼び名, 鍵盤・マウスの既定, ゲームパッドの既定, 指の札の名]
 export const ACTIONS = [
   ['fwd', '前へ', 'KeyW', null], ['back', '後ろへ', 'KeyS', null], ['left', '左へ', 'KeyA', null], ['right', '右へ', 'KeyD', null],
-  ['run', '走る', 'ShiftLeft', 'B7', '走る'], ['jump', '跳ぶ', 'Space', 'B1', '跳ぶ'], ['interact', '話す・調べる・持つ', 'KeyE', 'B0', '調べる'], ['strike', '打つ・投げる', 'Mouse0', 'B2', '打つ'],
-  ['sense', '勘ばたらき', 'KeyV', 'B3', '勘'], ['lantern', '提灯', 'KeyF', 'B4', '提灯'], ['eat', '握り飯を食べる', 'KeyR', 'B5', '飯'], ['drop', '持ち物を置く', 'KeyQ', 'B15'],
-  ['auto', '歩きつづける', 'KeyG', 'B10'], ['view', '視点を正面へ（駕籠では中と外）', 'KeyC', 'B11', '視点'], ['zoom', '視点の寄り引き', 'KeyZ', 'B6'],
-  ['map', '地図', 'KeyM', 'B8', '地図'], ['cases', '事件帳', 'KeyK', 'B12', '事件帳'], ['codex', '風土記', 'KeyJ', 'B13'], ['menu', '品書き', 'KeyP', 'B9', '品書き'],
-  ['save', '記録（保存と読み込み）', 'KeyO', 'B14', '記録'],
+  // コントローラーの既定は『サイバーパンク2077』の徒歩の配置に合わせる。'' は既定では割り当てなし（自分で付けられる）
+  ['run', '走る', 'ShiftLeft', 'B10', '走る'], ['jump', '跳ぶ', 'Space', 'B0', '跳ぶ'], ['interact', '話す・調べる・持つ', 'KeyE', 'B2', '調べる'], ['strike', '打つ・投げる', 'Mouse0', 'B7', '打つ'],
+  ['sense', '勘ばたらき', 'KeyV', 'B4', '勘'], ['lantern', '提灯を出す・しまう', 'KeyF', 'B3', '提灯'], ['eat', '握り飯を食べる', 'KeyR', 'B12', '飯'], ['drop', '持ち物を置く', 'KeyQ', 'B5'],
+  ['auto', '歩きつづける', 'KeyG', ''], ['view', '視点を正面へ（駕籠では中と外）', 'KeyC', '', '視点'], ['zoom', '視点の寄り引き', 'KeyZ', ''],
+  ['map', '地図', 'KeyM', 'B8', '地図'], ['cases', '事件帳', 'KeyK', 'B14', '事件帳'], ['codex', '風土記', 'KeyJ', 'B13'], ['menu', '品書き', 'KeyP', 'B9', '品書き'],
+  ['save', '記録（保存と読み込み）', 'KeyO', '', '記録'], ['crouch', 'しゃがむ（駕籠では降りる）', 'KeyX', 'B1'], ['aim', '狙う・目を凝らす（押すあいだ）', 'KeyB', 'B6'], ['quick', '素早く打つ（駕籠では中と外）', null, 'B11'], ['call', '駕籠を呼ぶ', 'KeyH', 'B15'],
 ];
-const DEF = { keys: {}, pad: {} }, NAME = {}, TOUCH = {}; for (const [id, name, k, p, t] of ACTIONS) { DEF.keys[id] = k; if (p) DEF.pad[id] = p; NAME[id] = name; TOUCH[id] = t || name; }
+const DEF = { keys: {}, pad: {} }, NAME = {}, TOUCH = {}; for (const [id, name, k, p, t] of ACTIONS) { DEF.keys[id] = k; if (p != null) DEF.pad[id] = p; NAME[id] = name; TOUCH[id] = t || name; }
 // ほかに割り当てが無いときだけ効く、昔からの別の鍵
 const ALT = { ArrowUp: 'fwd', ArrowDown: 'back', ArrowLeft: 'left', ArrowRight: 'right', ShiftRight: 'run', Tab: 'codex', Mouse2: 'interact' };
 const PADN = {
@@ -58,7 +59,7 @@ export const input = {
   padLabel(c) { return !c ? '―' : PADN[padKind][+c.slice(1)] || c; },
   codeLabel(kind, c) { return kind === 'pad' ? this.padLabel(c) : codeName(c); },
   // いま使っている機器での呼び名
-  label(a) { return this.device === 'touch' ? TOUCH[a] : this.device === 'pad' && DEF.pad[a] ? this.padLabel(this.code('pad', a)) : a === 'menu' ? 'Esc' : codeName(this.code('keys', a)); },
+  label(a) { return this.device === 'touch' ? TOUCH[a] : this.device === 'pad' && a in DEF.pad ? this.padLabel(this.code('pad', a)) : a === 'menu' ? 'Esc' : codeName(this.code('keys', a)); },
   confirmLabel() { return this.device === 'pad' ? PADN[padKind][padKind === 'nin' ? 1 : 0] : this.label('interact'); },
   backLabel() { return this.device === 'pad' ? PADN[padKind][padKind === 'nin' ? 0 : 1] : 'Esc'; },
   // 次に押された鍵・ボタンを一つ受け取る
@@ -71,6 +72,7 @@ export const input = {
     if (m && z < -0.3) this.auto = false; if (this.auto && !m) { z = 1; m = 1; } if (m) latchUsed = runLatch; else if (latchUsed) { runLatch = latchUsed = false; if (T) T.run.setAttribute('aria-pressed', 'false'); }
     return { x, z, m, run: m > 0.55 && (this.down('run') || runLatch || !!(stick && stick.far)) };
   },
+  stopRun() { if (this.device === 'pad') runLatch = latchUsed = false; },
   clear() { P && P.keys.clear(); padHeld.clear(); touchHeld.clear(); this.lx = this.ly = 0; for (let i = 0; i < prev.length; i++) if (prev[i]) eaten.add(i); this.dropTouch(); },
   dropTouch() { stick = null; lookId = null; pinch = null; fingers.clear(); touchHeld.clear(); if (T) { T.base.classList.remove('is-on'); T.knob.style.transform = ''; } },
   rumble(strong = 0.5, ms = 90) {
@@ -115,7 +117,7 @@ export const input = {
     for (let i = 0; i < now.length; i++) {
       if (!now[i]) { eaten.delete(i); prev[i] = false; continue; } const edge = !prev[i]; prev[i] = true; if (edge) { this.setDevice('pad'); if (capture && capture.kind === 'pad') { if (i < 16) { const c = capture; capture = null; eaten.add(i); c.cb('B' + i); } continue; } }
       const a = this.actionOf('pad', 'B' + i);
-      if (blocked) { eaten.add(i); if (edge && !capture) this.padUi(i, a); } else if (!eaten.has(i) && a) { padHeld.add(a); if (edge) { this.act(a); if (UI.isBlocking()) eaten.add(i); } }
+      if (blocked) { eaten.add(i); if (edge && !capture) this.padUi(i, a); } else if (!eaten.has(i) && a) { padHeld.add(a); if (edge) { if (a === 'run') runLatch = !runLatch; this.act(a); if (UI.isBlocking()) eaten.add(i); } }
     }
     if (capture) { if (capture.kind === 'pad' && performance.now() - capture.at > 7000) { const c = capture; capture = null; c.cb(null); } this.lx = this.ly = 0; return; }
     if (blocked || UI.isBlocking()) {
@@ -125,7 +127,7 @@ export const input = {
     }
     navD = ''; this.lx = L[0]; this.ly = L[1]; const sp = 2.6 * (S().padSens ?? 1) * dt, cv = (v) => Math.sign(v) * Math.pow(Math.abs(v), 1.6); if (P.active && (R[0] || R[1])) this.look(cv(R[0]) * sp, cv(R[1]) * sp * 0.75);
   },
-  padUi(i, a) { const ok = padKind === 'nin' ? 1 : 0, no = padKind === 'nin' ? 0 : 1; if (i === ok) UI.confirm(); else if (i === no) UI.back(); else if (i === 4 || i === 5) UI.tab(i === 4 ? -1 : 1); else if (i === 9) UI.back(true); else if (i === 3 || (i < 12 && a === 'save')) UI.records(); else if (i < 12 && (a === 'map' || a === 'cases' || a === 'codex')) UI.act(a); },
+  padUi(i, a) { const ok = padKind === 'nin' ? 1 : 0, no = padKind === 'nin' ? 0 : 1; if (i === ok || (i === 2 && UI.talking())) UI.confirm(); else if (i === no) UI.back(); else if (i === 4 || i === 5) UI.tab(i === 4 ? -1 : 1); else if (i === 9) UI.back(true); else if (i === 3 || (i < 12 && a === 'save')) UI.records(); else if (i < 12 && (a === 'map' || a === 'cases' || a === 'codex')) UI.act(a); },
 
   // ── 指
   buildTouch() {

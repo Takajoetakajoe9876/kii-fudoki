@@ -29,7 +29,7 @@ export function freshState() {
     settings: {
       volume: 0.8, music: 0.6, quality: small() ? 'medium' : 'high', qv: 2,
       season: -1, weather: 'auto', clock: 1,       // 季節（-1 は暦どおり）、天気（auto はおまかせ）、時の進み（1 が既定、0 で止まる）
-      sens: 1, invertY: false, padSens: 1, dead: 0.15, swapSticks: false, vibrate: true, keys: {}, pad: {}, // 操作。割り当ては既定から変えた分だけ
+      sens: 1, invertY: false, padSens: 1, dead: 0.15, swapSticks: false, vibrate: true, keys: {}, pad: {}, padv: 2, // 操作。割り当ては既定から変えた分だけ
     },
     introSeen: false,
   };
@@ -61,6 +61,7 @@ export function unsaved() { const a = slotInfo(0); if (!a) return false; for (le
 export function loadSettings() {
   const old = read(SET_KEY) || (readSlot(0) || {}).settings || {}, f = freshState().settings; state.settings = Object.assign(f, old);
   if (!old.qv && small()) state.settings.quality = 'medium'; state.settings.qv = 2; for (const k of ['keys', 'pad']) if (!state.settings[k] || typeof state.settings[k] !== 'object') state.settings[k] = {};
+  if (old.padv !== 2) { state.settings.pad = {}; state.settings.padv = 2; }   // 既定の配置を入れ替えたので、古い割り当ては一度戻す
   // 札が無かったころの記録は、一の札へも写しておく
   const a = readSlot(0); if (a && !a.meta && ![1, 2, 3].some((n) => read(keyOf(n)))) write(keyOf(1), a);
 }

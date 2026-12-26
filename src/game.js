@@ -63,8 +63,8 @@ export class Game {
   // 動作の名（input.js の ACTIONS）で受ける。鍵の番号で呼ばれたら、いまの割り当てから引く
   key(c) { this.act(c === 'Mouse2' ? 'interact' : input.actionOf('keys', c)); }
   act(a) {
-    if (a === 'interact') this.interact(); else if (a === 'sense') this.attend(); else if (this.kago.riding) { if (a === 'view') this.kago.toggleView(); else if (a === 'lantern') this.kago.toggleLantern(); return; }
-    else if (a === 'strike') this.strike(); else if (a === 'lantern') { this.player.lantern = !this.player.lantern; audio.ui('select'); } else if (a === 'view') this.player.recenter();
+    if (a === 'interact') this.interact(); else if (a === 'sense') this.attend(); else if (this.kago.riding) { if (a === 'crouch') { if (this.kago.R.done) this.kago.alight(true); else this.kago.menu(); } else if (a === 'view' || a === 'quick') this.kago.toggleView(); else if (a === 'lantern') this.kago.toggleLantern(); return; }
+    else if (a === 'strike' || a === 'quick') this.strike(); else if (a === 'crouch') { const P = this.player; if (!P.swimming) { P.crouch = !P.crouch; P.sitting = false; input.stopRun(); } } else if (a === 'call') this.kago.call(); else if (a === 'lantern') { this.player.lantern = !this.player.lantern; audio.ui('select'); } else if (a === 'view') this.player.recenter();
     else if (a === 'drop') { if (this.props.carried) this.props.drop(); } else if (a === 'eat') { if (state.inv.onigiri > 0) { state.inv.onigiri--; this.player.stamina = 1; ui.toast(`握り飯を食べた（残り ${state.inv.onigiri}）`); } else ui.toast('握り飯が無い。茶屋か飯屋で買える', 'bad'); }
   }
   strike() {

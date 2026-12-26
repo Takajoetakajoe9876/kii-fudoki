@@ -67,7 +67,7 @@ function notifyBlock() {
 }
 
 // 札の文字。いま使っている機器の鍵の名を添える（指のときは添えない）
-const keyName = (a) => (a === 'back' ? input.backLabel() : a === 'ok' ? input.confirmLabel() : input.label(a));
+const keyName = (a) => (a === 'back' ? input.backLabel() : a === 'ok' ? (input.device === 'pad' && dlg && !sheetOpen ? input.padLabel('B2') : input.confirmLabel()) : input.label(a));
 const klText = (e) => { e.textContent = input.device === 'touch' ? e.dataset.kl : `${e.dataset.kl}（${keyName(e.dataset.ka)}）`; };
 const keyed = (text, a) => { const e = h('span', 'kii-kl'); e.dataset.kl = text; e.dataset.ka = a; klText(e); return e; };
 function relabel() {
@@ -267,7 +267,7 @@ function keysList() {
   const dl = h('dl', 'kii-keys'); const add = (k, v) => dl.append(h('dt', null, h('kbd', null, k)), h('dd', null, v)); const d = input.device;
   if (d === 'touch') { add('左を引く', '歩く（大きく引くと走る）'); add('右をなぞる', '見回す'); add('二本指', '視点の寄り引き'); add('調べる', '話す・調べる・持つ（下に出る札に触れてもよい）'); add('打つ', '杖で打つ（持っている物は投げる）'); add('勘', '証拠や用のある人を浮かび上がらせる'); return dl; }
   if (d === 'pad') { const sw = settings().swapSticks; add(sw ? '右スティック' : '左スティック', '移動（傾けるほど速い）'); add(sw ? '左スティック' : '右スティック', '視点'); } else { add(['fwd', 'left', 'back', 'right'].map((a) => input.label(a)).join(' '), '移動'); add('マウス', '視点（輪で寄り引き）'); }
-  for (const [id, name] of ACTIONS) { if (['fwd', 'back', 'left', 'right'].includes(id)) continue; add(id === 'menu' && d === 'kbm' ? 'Esc' : input.label(id), id === 'sense' ? '勘ばたらき（証拠や用のある人を浮かび上がらせる）' : id === 'strike' ? '杖で打つ（持っている物は投げる）' : name); }
+  for (const [id, name] of ACTIONS) { if (['fwd', 'back', 'left', 'right'].includes(id) || input.label(id) === '―') continue; add(id === 'menu' && d === 'kbm' ? 'Esc' : input.label(id), id === 'sense' ? '勘ばたらき（証拠や用のある人を浮かび上がらせる）' : id === 'strike' ? '杖で打つ（持っている物は投げる）' : name); }
   return dl;
 }
 function notesList() {
@@ -731,7 +731,7 @@ const keysUI = {
   btns: [],
   open() {
     this.btns = []; const list = h('div', 'kii-binds'); list.append(h('div', 'kii-bind is-head', h('span', null, '動作'), h('span', null, '鍵盤・マウス'), h('span', null, 'コントローラー')));
-    for (const [id, name, , pad] of ACTIONS) { const mk = (kind) => { const b = btn('kii-btn kii-bind-b', '', () => this.listen(kind, id, b)); b.setAttribute('aria-label', `${name}（${kind === 'pad' ? 'コントローラー' : '鍵盤・マウス'}）`); this.btns.push([b, kind, id]); return b; }; list.append(h('div', 'kii-bind', h('span', null, name), mk('keys'), pad ? mk('pad') : h('span', 'kii-dim kii-fixed', '左スティック'))); }
+    for (const [id, name, , pad] of ACTIONS) { const mk = (kind) => { const b = btn('kii-btn kii-bind-b', '', () => this.listen(kind, id, b)); b.setAttribute('aria-label', `${name}（${kind === 'pad' ? 'コントローラー' : '鍵盤・マウス'}）`); this.btns.push([b, kind, id]); return b; }; list.append(h('div', 'kii-bind', h('span', null, name), mk('keys'), pad != null ? mk('pad') : h('span', 'kii-dim kii-fixed', '左スティック'))); }
     const reset = (kind, t) => btn('kii-btn', t, () => { input.resetBinds(kind); toast('割り当てを既定に戻した', 'good'); });
     this.state = h('p', 'kii-win-note');
     const body = h('div', 'kii-keyswin', this.state, h('p', 'kii-dim', '変えたい札を選び、新しい鍵かボタンを押す。ほかの動作と重なったときは、二つを入れ替える。Esc はいつでも品書き。'), list, h('div', 'kii-menu-main', reset('keys', '鍵盤・マウスを既定に戻す'), reset('pad', 'コントローラーを既定に戻す')), h('h3', null, '効き具合'),
@@ -826,6 +826,6 @@ export const ui = {
   toggleMap() { toggleWin('map'); }, toggleCodex() { toggleWin('codex'); }, toggleMenu() { toggleWin('menu'); },
   openMenu() { if (!blocking()) openWin('menu'); },
   closeAll() { if (!D) return; closeDlg(); closeOver(); closeWin(); },
-  isBlocking: blocking, key: onKey, act: onAct, nav, confirm: padConfirm, back: padBack, tab: padTab, scroll: scrollBy, padMap, records() { recUI.open(); },
+  isBlocking: blocking, key: onKey, act: onAct, nav, confirm: padConfirm, back: padBack, tab: padTab, scroll: scrollBy, padMap, records() { recUI.open(); }, talking: () => !!dlg && !sheetOpen && !entryOpen,
   fmtDist,
 };

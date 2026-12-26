@@ -168,6 +168,14 @@ export class Kago {
   struck(p, dx, dz) { const x = p.x + dx * 0.9, z = p.z + dz * 0.9; for (const q of this.posts.values()) { if (q.out) continue; const m = this.open && q.men.find((o) => Math.hypot(o.x - x, o.z - z) < 0.75); if (m) { audio.impact('cloth', 0.6, m.x, p.y + 1, m.z, 1); state.rep -= 1; this.say(m, pick(['痛っ、何しよる！', '商売道具の肩やぞ！'])); return true; } if (Math.hypot(q.x - x, q.z - z) < 0.8) { audio.impact('wood', 0.6, q.x, p.y + 0.6, q.z, 0.8); if (this.open) this.say(q.men[1], pick(['ああっ、駕籠を叩かんといて！', 'それで飯食うとるんや、堪忍してくれ。'])); return true; } } return false; }
   say(m, text, ttl = 2.8) { events.emit('say', { x: m.x, y: m.y, z: m.z, text, ttl, npc: m }); audio.voice('m', m.x, m.y + 1.4, m.z); }
 
+  // 呼ぶ。声の届く所に駕籠屋がいれば寄ってきて、いなければ、いちばん近い駕籠屋を思い出す
+  call() {
+    const p = this.player.pos; let b = null, bd = 70; for (const q of this.posts.values()) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (!q.out && d < bd) { bd = d; b = q; } }
+    if (b) { if (!this.open) { ui.toast('駕籠屋は寝ている。明け六つ前には起きてくる'); return; } if (this.G.props.carried) this.G.props.drop(); this.talk(b); return; }
+    let n = null, nd = 1e9; for (const q of world.places) { if (!isStop(q) || !routeStops(q.id).length) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < nd) { nd = d; n = q; } } if (!n) return;
+    const k = ['北', '北東', '東', '南東', '南', '南西', '西', '北西'][(Math.round(Math.atan2(n.x - p.x, p.z - n.z) / 0.7854) + 8) % 8]; ui.toast(nd < n.R ? `${n.name}の駕籠屋には、ここからでは声が届かない（${k}へ ${ui.fmtDist(nd)}）` : `近くに駕籠はいない。いちばん近い駕籠屋は${n.name}（${k}へ ${ui.fmtDist(nd)}）`);
+  }
+
   // ───────── 行き先を決める
   talk(q) {
     for (const m of q.men) m.base = Math.atan2(this.player.pos.x - m.x, this.player.pos.z - m.z); const L = this.list(q.p.id), night = this.G.env.time >= 19 || this.G.env.time < 5.5; let page = 0; const who = { name: '駕籠かき', role: `${q.p.name}の駕籠屋` };
@@ -185,7 +193,7 @@ export class Kago {
   }
 
   // ───────── 乗る
-  board(q, d, f) { if (!this.G.pay(f)) return; if (this.G.props.carried) this.G.props.drop(); this.G.pass(0, () => { this.abort(); this.begin(q.p.id, d, 0, f); this.player.cy = this.R.yaw; this.player.cp = 0.12; ui.toast(`${d.p.name}へ向かう。${input.device === 'touch' ? '下の札' : input.label('interact')}で声をかけ、${input.device === 'touch' ? '「視点」' : input.label('view')}で中と外を切り替える`); this.say(this.R.men[0], 'ほな、行きまっせ。しっかり綱を握っとくなはれ。', 3.6); this.G.store(); }); }
+  board(q, d, f) { if (!this.G.pay(f)) return; if (this.G.props.carried) this.G.props.drop(); this.G.pass(0, () => { this.abort(); this.begin(q.p.id, d, 0, f); this.player.cy = this.R.yaw; this.player.cp = 0.12; ui.toast(`${d.p.name}へ向かう。${input.device === 'touch' ? '下の札' : input.label('interact')}で声をかけ、${input.device === 'touch' ? '「視点」' : input.label(input.device === 'pad' ? 'quick' : 'view')}で中と外を切り替える`); this.say(this.R.men[0], 'ほな、行きまっせ。しっかり綱を握っとくなはれ。', 3.6); this.G.store(); }); }
   begin(from, d, dist, fare, fast = false) {
     const g = makeKago(); this.scene.add(g); const post = [...this.posts.values()].find((q) => q.p.id === from); if (post && dist < 40) this.take(post); this.R = { from, to: d.p.id, p: d.p, T: d.T, d: clamp(dist, 1.6, d.T.total - 1), fare, fast, g, v: 0, stop: false, lift: 0, ph: 0, off: 0.3, offT: 0.3, yaw: null, y: null, scan: 0, chant: 1, t: 0, men: MEN.map((m) => { const stick = makeStick(); this.scene.add(stick); return { ...m, i: this.man(), x: 0, y: 0, z: 0, stick }; }), me: this.man(), ev: d.T.ev.filter((e) => e.d > dist + 2) };
     const P = this.player; P.vel.set(0, 0, 0); P.speed = 0; P.swimming = P.sitting = false; P.swing = 0; P.fig.group.visible = false; P.fig.update(0, {}); this.pose(this.R, 0); this.seat(0);
@@ -213,7 +221,7 @@ export class Kago {
   }
   // 客の座と、目の高さ
   seat(dt) {
-    const R = this.R, P = this.player, c = P.camera, inn = this.view === 'in'; P.pos.set(R.x, R.y, R.z); P.yaw = R.yaw; P.speed = 0; P.vel.set(0, 0, 0); P.wade = false; P.fig.group.visible = false; if (R.dyaw) P.cy += R.dyaw;
+    const R = this.R, P = this.player, c = P.camera, inn = this.view === 'in'; P.pos.set(R.x, R.y, R.z); P.yaw = R.yaw; P.speed = 0; P.vel.set(0, 0, 0); P.wade = false; P.crouch = false; P.aim = 0; P.fig.group.visible = false; if (R.dyaw) P.cy += R.dyaw;
     if (!inn) { const v = V(0, FLOOR - 0.13, -0.07).applyEuler(R.g.rotation).add(R.g.position); this.crowd.set(R.me, { kind: 'player', color: 0, age: 24, sex: 'm', variant: 5, scale: 1, x: v.x, y: v.y - 0.05, z: v.z, yaw: R.yaw, anim: 'sit', seat: 0, t: this.T, look: clamp(wrap(P.cy - R.yaw), -0.9, 0.9) }); const d0 = P.dist; P.dist = clamp(d0, 3.2, 11); P.look(dt); P.dist = d0; P.fig.group.visible = false; return; }
     this.crowd.set(R.me, { kind: 'player', color: 0, age: 24, sex: 'm', variant: 5, scale: 0.001, x: R.x, y: R.y - 40, z: R.z, yaw: 0, anim: 'idle', t: 0 }); P.cp = clamp(P.cp, -0.7, 0.75); const e = V(0, FLOOR + 0.76, -0.2).applyEuler(R.g.rotation).add(R.g.position); c.position.copy(e); const cp = Math.cos(P.cp); c.up.set(Math.cos(R.yaw) * R.roll * 0.6, 1, -Math.sin(R.yaw) * R.roll * 0.6); c.lookAt(e.x + Math.sin(P.cy) * cp, e.y - Math.sin(P.cp), e.z + Math.cos(P.cy) * cp); c.up.set(0, 1, 0); const f = Math.max(64, P.fov()); if (Math.abs(c.fov - f) > 0.05) { c.fov = f; c.updateProjectionMatrix(); }
   }
